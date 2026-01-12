@@ -1,0 +1,22 @@
+// vscode 软件配置文件
+{
+  // C/C++
+  "C_Cpp.default.cStandard": "c17",                                          // 设置默认的 C   标准为 C17
+  "C_Cpp.default.cppStandard": "c++17",                                      // 设置默认的 C++ 标准为 C++17
+  "C_Cpp.inlayHints.autoDeclarationTypes.enabled": true,                     // 启用 auto 类型变量的内联类型提示
+  "C_Cpp.inlayHints.parameterNames.enabled": true,                           // 启用函数参数名的内联提示
+  "C_Cpp.inlayHints.parameterNames.suppressWhenArgumentContainsName": false, // 即使参数中已包含名称也不隐藏提示
+  "C_Cpp.inlayHints.parameterNames.hideLeadingUnderscores": false,           // 参数名前导下划线不隐藏，完整显示
+  "C_Cpp.inlayHints.referenceOperator.enabled": true,                        // 启用对引用/指针参数的提示（如 in/out 等）
+  "C_Cpp.inlayHints.referenceOperator.showSpace": true,                      // 在引用或指针符号后添加空格，如 & value 而非 &value
+
+  // CMake Tools
+  "cmake.cmakePath": "C:/Program Files/CMake/bin/cmake",           // 指定 CMake 在Windows下的文件路径
+  "cmake.buildDirectory": "${workspaceFolder}/build/${buildType}", // 指定构建输出目录，按工作区文件夹和构建类型（Debug/Release）分类
+  "cmake.configureOnOpen": false,                                  // 打开项目时是否自动执行 CMake 配置，false 表示不自动配置
+  "cmake.configureOnEdit": false,                                  // 编辑 CMakeLists.txt 时是否自动重新配置，false 表示不自动配置
+  "cmake.generator": "MinGW Makefiles",
+  "files.associations": {
+    "coutf.h": "c"
+  } // 指定使用 MinGW Makefiles 作为 CMake 生成器，用于 MinGW 编译环境
+}

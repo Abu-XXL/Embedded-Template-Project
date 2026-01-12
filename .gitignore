@@ -1,0 +1,10 @@
+# MDK-ARM
+MDK-ARM/DebugConfig
+MDK-ARM/Intelligent Sampling
+MDK-ARM/RTE
+
+#other project files
+*.uvguix.*
+*.uvoptx
+*.lst
+

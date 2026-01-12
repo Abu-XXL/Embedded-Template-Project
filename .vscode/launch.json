@@ -1,0 +1,26 @@
+/**   调试配置文件 - 嵌入式工程通过 keil 调试，请无视本文件
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug (GDB)",
+      "type": "cppdbg",
+      "request": "launch",
+
+      "program": "${workspaceFolder}/build/MyExecutable.exe",
+      "args": [],
+      "stopAtEntry": true,
+
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+
+      "externalConsole": false,
+
+      "MIMode": "gdb",
+      "miDebuggerPath": "C:/Users/XXL/AppData/Local/MinGW64/bin/gdb.exe",
+
+      "preLaunchTask": "CMake: Build"
+    }
+  ]
+}
+*/

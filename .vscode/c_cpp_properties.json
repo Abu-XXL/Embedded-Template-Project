@@ -1,0 +1,26 @@
+// C/C++ 配置文件
+{
+    "configurations": [
+        {
+            "name": "Win32",
+            "includePath": [
+                "${workspaceFolder}/**"     // 当前工作目录下所有头文件
+            ],
+            "defines": [
+                // HAL 库宏
+                "USE_HAL_DRIVER",
+                "STM32F103xB",
+                
+                // ARMCC 专用宏
+                "__ARMCC_VERSION=5060000",
+                "__ARM_ARCH_7M__",
+                "__CORTEX_M=3",
+                "__CC_ARM"
+            ],
+            "cStandard": "c11",
+            "cppStandard": "c++17",
+            "intelliSenseMode":"windows-gcc-x64"
+        }
+    ],
+    "version": 4
+}
