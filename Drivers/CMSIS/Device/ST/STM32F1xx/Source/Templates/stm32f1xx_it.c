@@ -204,7 +204,35 @@ void SysTick_Handler(void)
 void USART1_IRQHandler(void)
 {
   /* USER CODE BEGIN USART1_IRQn 0 */
+  static uint8_t data;
 
+  static stream_frame_describe_t frame = {
+    .frame_start = 0,
+    .frame_len = 0,
+  };
+
+  if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_RXNE)) {
+    // 读取串口数据
+    data = (uint8_t)(huart1.Instance->DR & 0xFF);
+    // 数据入队
+    stream_ring_queue_push(&usart1_rx_buf_queue_handle, &data);
+    // 记录帧长
+    frame.frame_len++;
+  }
+
+  if(__HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE))
+  {
+    // 清除 IDLE 中断标志位
+    __HAL_UART_CLEAR_IDLEFLAG(&huart1);
+    if (frame.frame_len > 0) {    // 有效帧
+      // 计算帧头位置
+      frame.frame_start = (*usart1_rx_buf_queue_handle.tail + usart1_rx_buf_queue_handle.capacity - frame.frame_len) % usart1_rx_buf_queue_handle.capacity;
+      // 数据帧入队
+      stream_ring_queue_push(&usart1_rx_frame_queue_handle, &frame);
+      // 状态清零
+      frame.frame_len = 0;
+    }
+  }
   /* USER CODE END USART1_IRQn 0 */
   HAL_UART_IRQHandler(&huart1);
   /* USER CODE BEGIN USART1_IRQn 1 */

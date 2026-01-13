@@ -51,12 +51,13 @@ void MX_USART1_UART_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN USART1_Init 2 */
-
+  __HAL_UART_ENABLE_IT(&huart1, UART_IT_IDLE);    // 启用 IDLE 中断
+  __HAL_UART_ENABLE_IT(&huart1, UART_IT_RXNE);    // 启用 RXNE 中断
   /* USER CODE END USART1_Init 2 */
 
 }
 
-void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
+void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)   // 在 HAL_UART_Init() 函数中被调用
 {
 
   GPIO_InitTypeDef GPIO_InitStruct = {0};

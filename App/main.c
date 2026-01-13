@@ -1,21 +1,16 @@
 #include "main.h"
 
-#define USART1_485_RXBUF_LENGTH         1024  // 接收缓冲区大小
-
-uint8_t USART1_485_RxBuff[USART1_485_RXBUF_LENGTH]; 	//接收缓冲区
 
 void SystemClock_Config(void);
 
 int main(void)
 {
-  HAL_Init();
-  SystemClock_Config();
-  MX_GPIO_Init();
-  MX_USART1_UART_Init();
-	HAL_UARTEx_ReceiveToIdle_IT(&huart1,USART1_485_RxBuff,USART1_485_RXBUF_LENGTH);
+  HAL_Init();               // 系统初始化: SysTick(HSI-8MHz-1ms)、NVIC
+  SystemClock_Config();     // CubeMX Generate 时钟树初始化
+  MX_GPIO_Init();           // CubeMX Generate GPIO 外设时钟初始化
+  MX_USART1_UART_Init();    // CubeMX Generate USART1 外设初始化：波特率、T/RX 引脚模式、总中断等
   
-  // 初始化任务时间戳
-  task_tick_init();
+  task_tick_init();         // 任务时间戳初始化
   
   while (1)
   {
@@ -41,7 +36,6 @@ int main(void)
     // 数据接收协议解析
     stream_service_task();
   }
-
 }
 
 /**
@@ -83,20 +77,6 @@ void SystemClock_Config(void)
   }
 }
 
-/**
-  * @brief  Rx Transfer completed callbacks.
-  * @param  huart  Pointer to a UART_HandleTypeDef structure that contains
-  *                the configuration information for the specified UART module.
-  * @retval None
-  */
-void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
-{
-	if(huart -> Instance == USART1)		//判断接收中断的串口
-	{
-    // TODO 处理接收数据
-		HAL_UARTEx_ReceiveToIdle_IT(&huart1,USART1_485_RxBuff,USART1_485_RXBUF_LENGTH);		//使能接收中断
-	}
-}
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 {

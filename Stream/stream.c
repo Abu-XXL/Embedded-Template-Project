@@ -9,12 +9,14 @@ typedef enum {
 } stream_rx_state_t;
 
 static stream_frame_queue_t usart1_rx_frame_queue;                // 接收帧描述符队列
+static stream_frame_queue_t usart1_tx_frame_queue;                // 发送帧描述符队列
 static stream_buf_queue_t usart1_rx_buf_queue;                    // 接收字节流缓冲区
 static stream_buf_queue_t usart1_tx_buf_queue;                    // 发送字节流缓冲区
 
-static stream_ring_queue_adapter_t usart1_rx_frame_queue_handle;  // 接收帧描述符队列句柄
-static stream_ring_queue_adapter_t usart1_rx_buf_queue_handle;    // 接收字节流缓冲区句柄
-static stream_ring_queue_adapter_t usart1_tx_buf_queue_handle;    // 发送字节流缓冲区句柄
+stream_ring_queue_adapter_t usart1_rx_frame_queue_handle;         // 接收帧描述符队列句柄
+stream_ring_queue_adapter_t usart1_tx_frame_queue_handle;         // 发送帧描述符队列句柄
+stream_ring_queue_adapter_t usart1_rx_buf_queue_handle;           // 接收字节流缓冲区句柄
+stream_ring_queue_adapter_t usart1_tx_buf_queue_handle;           // 发送字节流缓冲区句柄
 
 static stream_rx_state_t usart1_rx_state = STREAM_USART1_RX_STATE_WAIT_ADDR;  // 状态机标志
 static uint8_t           current_frame_address = 0xFF;                        // 当前帧终端设备地址
@@ -27,11 +29,13 @@ void stream_init(void)
 {
     // 创建各环形队列的通用适配器句柄, 将具体队列结构包装为通用 stream_ring_queue_adapter_t
     usart1_rx_frame_queue_handle = stream_frame_queue_adapter(&usart1_rx_frame_queue);
+    usart1_tx_frame_queue_handle = stream_frame_queue_adapter(&usart1_tx_frame_queue);
     usart1_rx_buf_queue_handle   = stream_buf_queue_adapter(&usart1_rx_buf_queue);
     usart1_tx_buf_queue_handle   = stream_buf_queue_adapter(&usart1_tx_buf_queue);
 
     // 初始化各通用环形队列, 将 head/tail 索引复位，使队列为空
     stream_ring_queue_init(&usart1_rx_frame_queue_handle);
+    stream_ring_queue_init(&usart1_tx_frame_queue_handle);
     stream_ring_queue_init(&usart1_rx_buf_queue_handle);
     stream_ring_queue_init(&usart1_tx_buf_queue_handle);
 }
@@ -45,18 +49,27 @@ void stream_dev_register(const stream_dev_endpoint_t *endpoint)
 // 提交数据到串口发送缓冲区
 void stream_usart1_tx_submit(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t size)
 {
-  if(huart->Instance != USART1) 
-  {
+  if(huart->Instance != USART1) {
     return ;
   }
 
-  for (uint16_t i = 0; i < size; i++) 
-  {
+  if(stream_ring_queue_space(&usart1_tx_buf_queue_handle) < size) { // 溢出，丢弃当前帧
+    return ;
+  }
+  
+  stream_frame_describe_t frame = {         // 记录数据帧
+    .frame_start = *usart1_tx_buf_queue_handle.tail,
+    .frame_len = size,
+  };
+
+  for (uint16_t i = 0; i < size; i++) {     // 缓存数据帧  
     stream_ring_queue_push(&usart1_tx_buf_queue_handle,&pData[i]);
   }
+
+  stream_ring_queue_push(&usart1_tx_frame_queue_handle,&frame);
 }
 
-// 发送缓冲区数据到 485 总线，单字节推进
+// 发送缓冲区数据，按帧发送
 void stream_usart1_tx_process(UART_HandleTypeDef *huart)
 {
   uint8_t byte;
@@ -71,7 +84,7 @@ void stream_usart1_tx_process(UART_HandleTypeDef *huart)
     return ;
   }
 
-  HAL_UART_Transmit_IT(&huart1 ,&byte ,sizeof(byte));
+  HAL_UART_Transmit_IT(&huart1 ,&byte ,sizeof(byte));         // 调用 huart TXE 中断开始发送数据，TC 中断收尾
 }
 
 // 分配串口接收缓冲区内的数据，单字节推进

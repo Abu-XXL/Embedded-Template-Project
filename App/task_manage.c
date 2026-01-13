@@ -81,3 +81,9 @@ void temperature_command_task(void)
 
   // TODO 写寄存数据 ... ...
 }
+
+// 读取数据上报
+// uint16_t pv,sv;
+// temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPERATURE_CH_B_ADDR_PV, &pv,sizeof(pv));
+// temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPERATURE_CH_B_ADDR_SV, &sv,sizeof(sv));
+

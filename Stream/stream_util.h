@@ -125,5 +125,14 @@ static inline bool stream_ring_queue_peek(const stream_ring_queue_adapter_t *q, 
   return true;
 }
 
+static inline uint16_t stream_ring_queue_space(const stream_ring_queue_adapter_t *q) {
+  int16_t space = *(q->head) - *(q->tail) - 1;
+  if (space < 0) {
+    space += q->capacity;
+  }
+  return (uint16_t)space;
+}
+
+
 #endif
 
