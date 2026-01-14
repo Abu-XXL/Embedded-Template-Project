@@ -93,7 +93,7 @@ void temperature_ch_b_operational_cmd(temperature_ch_b_dev_addr_t devAddr, tempe
     txFrame.crc_high = (uint8_t)((crc16 >> 8) & 0xFF);
 
     // 发送数据帧
-    stream_usart1_tx_submit(&huart1 ,(uint8_t *)&txFrame ,sizeof(temperature_ch_b_tx_frame_t));
+    stream_usart3_tx_submit(&huart3 ,(uint8_t *)&txFrame ,sizeof(temperature_ch_b_tx_frame_t));
 }
 
 // 重置终端设备状态机
@@ -175,25 +175,20 @@ static void temperature_ch_b_recv_frame(uint8_t byte, void *context)
     case TEMPERATURE_CH_B_RX_STATE_RECV_CRC_HIGH: {     // CRC高八位
         ctx->buffer[ctx->length++] = byte;
 
-        uint16_t recv_crc = ctx->buffer[ctx->length - 2] |
-                            (ctx->buffer[ctx->length - 1] << 8);
+        uint16_t recv_crc = (ctx->buffer[ctx->length - 2] << 8) | ctx->buffer[ctx->length - 1];
 
         if (modbus_crc16_check(ctx->buffer, ctx->length - 2, recv_crc))
         {
-            /* ===== CRC OK，分类处理 ===== */
             if (ctx->last_function_code == TEMPEATURE_CH_B_CMD_READ_REG)
             {
-                /* 示例：PV + SV */
                 ctx->data.pv = (ctx->buffer[3] << 8) | ctx->buffer[4];
-                ctx->data.sv = (ctx->buffer[5] << 8) | ctx->buffer[6];
+                ctx->data.sv = (ctx->buffer[7] << 8) | ctx->buffer[8];
             }
             else if (ctx->last_function_code == TEMPEATURE_CH_B_CMD_WRITE_REG)
             {
-                uint16_t reg =
-                    (ctx->buffer[2] << 8) | ctx->buffer[3];
+                uint16_t reg = (ctx->buffer[2] << 8) | ctx->buffer[3];
 
-                uint16_t value =
-                    (ctx->buffer[4] << 8) | ctx->buffer[5];
+                uint16_t value = (ctx->buffer[4] << 8) | ctx->buffer[5];
 
                 if (reg == TEMPERATURE_CH_B_ADDR_SV)
                 {

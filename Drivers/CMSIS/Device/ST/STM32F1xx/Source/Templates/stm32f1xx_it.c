@@ -56,6 +56,7 @@
 
 /* External variables --------------------------------------------------------*/
 extern UART_HandleTypeDef huart1;
+extern UART_HandleTypeDef huart3;
 /* USER CODE BEGIN EV */
 
 /* USER CODE END EV */
@@ -201,64 +202,70 @@ void SysTick_Handler(void)
 /**
   * @brief This function handles USART1 global interrupt.
   */
-void USART1_IRQHandler(void)
+
+void USART1_IRQHandler()
+{
+  HAL_UART_IRQHandler(&huart1);
+}
+
+void USART3_IRQHandler(void)
 {
   static stream_frame_describe_t frame = {
     .frame_start = 0,
     .frame_len = 0,
   };
 
-  uint32_t sr = USART1->SR;
+  uint32_t sr = USART3->SR;
 
   if (sr & USART_SR_TXE) {
     uint8_t byte;
 
-    if (usart1_bus.sent_count >= usart1_bus.current_frame.frame_len) {
-      __HAL_UART_DISABLE_IT(usart1_bus.huart, UART_IT_TXE);
-      __HAL_UART_ENABLE_IT(usart1_bus.huart, UART_IT_TC);
+    if (usart3_bus.sent_count >= usart3_bus.current_frame.frame_len) {
+      __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TXE);
+      __HAL_UART_ENABLE_IT(usart3_bus.huart, UART_IT_TC);
       return;
     }
 
-    stream_ring_queue_pop(usart1_bus.tx_buf_q, &byte);
-    usart1_bus.huart->Instance->DR = byte;
-    usart1_bus.sent_count++;
+    stream_ring_queue_pop(usart3_bus.tx_buf_q, &byte);
+    usart3_bus.huart->Instance->DR = byte;
+    usart3_bus.sent_count++;
   }
 
   if (sr & USART_SR_TC) {
-    __HAL_UART_DISABLE_IT(usart1_bus.huart, UART_IT_TC);
+    __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TC);
 
-    if (usart1_bus.is_rs485) {
+    if (usart3_bus.is_rs485) {
       RS485_DE_RX();
-      usart1_bus.bus_state = STREAM_RS485_BUS_STATE_WAIT_REPLY;
-      usart1_bus.wait_resp_tick = HAL_GetTick();
+      usart3_bus.bus_state = STREAM_RS485_BUS_STATE_WAIT_REPLY;
+      usart3_bus.wait_resp_tick = HAL_GetTick();
     } else {
-      usart1_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+      usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
     }
   }
 
   if (sr & USART_SR_RXNE) {
-    uint8_t byte = USART1->DR;
-    if (usart1_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {
-      usart1_bus.bus_state = STREAM_RS485_BUS_STATE_RX;
+    uint8_t byte = USART3->DR;
+    if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {
+      usart3_bus.bus_state = STREAM_RS485_BUS_STATE_RX;
     }
     // 数据入队
-    stream_ring_queue_push(&usart1_rx_buf_queue_handle, &byte);
+    stream_ring_queue_push(&usart3_rx_buf_queue_handle, &byte);
     // 记录帧长
     frame.frame_len++;
   }
 
   if (sr & USART_SR_IDLE) {
-    __HAL_UART_CLEAR_IDLEFLAG(usart1_bus.huart);
+    __HAL_UART_CLEAR_IDLEFLAG(usart3_bus.huart);
 
-    if (usart1_bus.bus_state == STREAM_RS485_BUS_STATE_RX) {
-        usart1_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+    if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_RX) {
+        usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
     }
 
     if (frame.frame_len > 0) {    // 有效帧
       // 计算帧头位置
-      frame.frame_start = (*usart1_rx_buf_queue_handle.tail + usart1_rx_buf_queue_handle.capacity - frame.frame_len) % usart1_rx_buf_queue_handle.capacity;
+      frame.frame_start = (*usart3_rx_buf_queue_handle.tail + usart3_rx_buf_queue_handle.capacity - frame.frame_len) % usart3_rx_buf_queue_handle.capacity;
       // 数据帧入队
-      stream_ring_queue_push(&usart1_rx_frame_queue_handle, &frame);
+      stream_ring_queue_push(&usart3_rx_frame_queue_handle, &frame);
       // 状态清零
       frame.frame_len = 0;
     }

@@ -8,8 +8,10 @@ int main(void)
   HAL_Init();                 // 系统初始化: SysTick(HSI-8MHz-1ms)、NVIC
   SystemClock_Config();       // CubeMX Generate 时钟树初始化
   MX_GPIO_Init();             // CubeMX Generate GPIO 外设时钟初始化
+
   MX_USART1_UART_Init();      // CubeMX Generate USART1 外设初始化：波特率、T/RX 引脚模式、总中断等
-  
+  MX_USART3_UART_Init();
+
   task_tick_init();           // 任务时间戳初始化
   task_module_stream_init();  // 模块通信初始化 
   
@@ -32,6 +34,14 @@ int main(void)
     {
       task_set_temperature_tick(HAL_GetTick());
       temperature_command_task();
+    }
+
+    if(HAL_GetTick() - task_get_data_tick() >= DATA_TASK_PERIOD_MS)
+    {
+      uint16_t pv,sv;
+      task_set_data_tick(HAL_GetTick());
+      data_updata_task(&pv,&sv);
+      printf("pv: %d\tsv: %d\t\n",pv,sv);
     }
 
     // 数据接收协议解析
@@ -84,11 +94,11 @@ void SystemClock_Config(void)
   * @param  f  文件指针（标准库要求的参数，一般不使用）
   * @retval 返回发送的字符
   */
-// int fputc(int ch, FILE *f)
-// {
-//          HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, HAL_MAX_DELAY);
-//          return ch;
-// }
+int fputc(int ch, FILE *f)
+{
+  HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, HAL_MAX_DELAY);
+  return ch;
+}
 
 /**
   * @brief  This function is executed in case of error occurrence.

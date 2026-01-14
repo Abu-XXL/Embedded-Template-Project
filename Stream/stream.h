@@ -21,25 +21,25 @@ typedef struct {                              // 串口发送引擎、缓冲管�
 #pragma pack()
 
 
-extern stream_ring_queue_adapter_t usart1_rx_frame_queue_handle;
+extern stream_ring_queue_adapter_t usart3_rx_frame_queue_handle;
 
-extern stream_ring_queue_adapter_t usart1_tx_frame_queue_handle;
+extern stream_ring_queue_adapter_t usart3_tx_frame_queue_handle;
 
-extern stream_ring_queue_adapter_t usart1_rx_buf_queue_handle;  
+extern stream_ring_queue_adapter_t usart3_rx_buf_queue_handle;  
 
-extern stream_ring_queue_adapter_t usart1_tx_buf_queue_handle;  
+extern stream_ring_queue_adapter_t usart3_tx_buf_queue_handle;  
 
-extern stream_usart_bus_ctrl_t usart1_bus;
+extern stream_usart_bus_ctrl_t usart3_bus;
 
 void stream_init(UART_HandleTypeDef *huart);
 
 void stream_dev_register(const stream_dev_endpoint_t *endpoint);
 
-void stream_usart1_tx_submit(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t size);
+void stream_usart3_tx_submit(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t size);
 
-void stream_usart1_tx_process(UART_HandleTypeDef *huart);
+void stream_usart3_tx_process(UART_HandleTypeDef *huart);
 
-void stream_usart1_rx_process(UART_HandleTypeDef *huart);
+void stream_usart3_rx_process(UART_HandleTypeDef *huart);
 
 #endif
 

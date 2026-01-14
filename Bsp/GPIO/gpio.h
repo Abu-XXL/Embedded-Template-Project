@@ -29,8 +29,8 @@ extern "C" {
 #include "main.h"
 
 // ===== RS485 方向控制引脚定义 =====
-#define RS485_DE_GPIO_PORT   GPIOA
-#define RS485_DE_GPIO_PIN    GPIO_PIN_8   // 控制 485 收发方向的引脚
+#define RS485_DE_GPIO_PORT   GPIOC
+#define RS485_DE_GPIO_PIN    GPIO_PIN_0   // 控制 485 收发方向的引脚
 
 /* USER CODE BEGIN Includes */
 
