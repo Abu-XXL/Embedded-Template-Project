@@ -5,12 +5,13 @@ void SystemClock_Config(void);
 
 int main(void)
 {
-  HAL_Init();               // 系统初始化: SysTick(HSI-8MHz-1ms)、NVIC
-  SystemClock_Config();     // CubeMX Generate 时钟树初始化
-  MX_GPIO_Init();           // CubeMX Generate GPIO 外设时钟初始化
-  MX_USART1_UART_Init();    // CubeMX Generate USART1 外设初始化：波特率、T/RX 引脚模式、总中断等
+  HAL_Init();                 // 系统初始化: SysTick(HSI-8MHz-1ms)、NVIC
+  SystemClock_Config();       // CubeMX Generate 时钟树初始化
+  MX_GPIO_Init();             // CubeMX Generate GPIO 外设时钟初始化
+  MX_USART1_UART_Init();      // CubeMX Generate USART1 外设初始化：波特率、T/RX 引脚模式、总中断等
   
-  task_tick_init();         // 任务时间戳初始化
+  task_tick_init();           // 任务时间戳初始化
+  task_module_stream_init();  // 模块通信初始化 
   
   while (1)
   {
@@ -77,27 +78,17 @@ void SystemClock_Config(void)
   }
 }
 
-
-void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
-{
-  if (huart->Instance == USART1)
-  {
-    // TODO 发送数据结束后数据处理
-  }
-}
-
-
 /**
   * @brief  重定向 printf 的输出到串口
   * @param  ch 要发送的字符
   * @param  f  文件指针（标准库要求的参数，一般不使用）
   * @retval 返回发送的字符
   */
-int fputc(int ch, FILE *f)
-{
-         HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, HAL_MAX_DELAY);
-         return ch;
-}
+// int fputc(int ch, FILE *f)
+// {
+//          HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, HAL_MAX_DELAY);
+//          return ch;
+// }
 
 /**
   * @brief  This function is executed in case of error occurrence.

@@ -25,6 +25,13 @@ typedef enum {                              // 协议类型
   STREAM_PROTOCOL_PRIVATE_V1,               // 私有协议
 } stream_protocol_t;            
 
+typedef enum {                              // RS485 总线状态
+  STREAM_RS485_BUS_STATE_IDLE = 0,          // 总线空闲，可发送
+  STREAM_RS485_BUS_STATE_TX,                // 正在发送
+  STREAM_RS485_BUS_STATE_WAIT_REPLY,        // 已发送，等待应答
+  STREAM_RS485_BUS_STATE_RX,                // 正在接收
+} stream_rs485_bus_state_t;
+
 typedef void (*stream_dev_rx_handler_t)(uint8_t byte, void *dev_context);
 
 #pragma pack(1)

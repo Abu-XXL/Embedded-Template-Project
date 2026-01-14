@@ -19,7 +19,7 @@ void task_tick_init(void)
 void task_module_stream_init(void)
 {
   // 初始化字节流
-  stream_init();
+  stream_init(&huart1);
 
   // 注册并初始化设备 1
   temperature_ch_b_init(TEMPEATURE_CH_B_DEV_NO_1, STREAM_CHANNEL_USART1, TEMPEATURE_CH_B_DEV_ADDR_1);  // 温湿度传感器 - 串口一 - 485

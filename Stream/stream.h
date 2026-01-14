@@ -3,6 +3,22 @@
 
 #include "stream_util.h"
 #include "usart.h"
+#include "gpio.h"
+
+
+#pragma pack(1)
+typedef struct {                              // 串口发送引擎、缓冲管理
+  UART_HandleTypeDef *huart;                  // 串口号
+  bool is_rs485;                              // 是否启用 RS485
+  stream_rs485_bus_state_t bus_state;         // RS485 总线状态
+  stream_ring_queue_adapter_t *tx_buf_q;      // 发送缓冲区
+  stream_ring_queue_adapter_t *frame_q;       // 发送帧描述表
+  stream_frame_describe_t current_frame;      // 当前帧
+  uint16_t sent_count;                        // 当前帧已发送字节数
+  uint32_t wait_resp_tick;                    // 应答开始时间
+  uint32_t resp_timeout_ms;                   // 应答超时时间
+} stream_usart_bus_ctrl_t;
+#pragma pack()
 
 
 extern stream_ring_queue_adapter_t usart1_rx_frame_queue_handle;
@@ -13,8 +29,9 @@ extern stream_ring_queue_adapter_t usart1_rx_buf_queue_handle;
 
 extern stream_ring_queue_adapter_t usart1_tx_buf_queue_handle;  
 
+extern stream_usart_bus_ctrl_t usart1_bus;
 
-void stream_init(void);
+void stream_init(UART_HandleTypeDef *huart);
 
 void stream_dev_register(const stream_dev_endpoint_t *endpoint);
 

@@ -28,6 +28,10 @@ extern "C" {
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 
+// ===== RS485 方向控制引脚定义 =====
+#define RS485_DE_GPIO_PORT   GPIOA
+#define RS485_DE_GPIO_PIN    GPIO_PIN_8   // 控制 485 收发方向的引脚
+
 /* USER CODE BEGIN Includes */
 
 /* USER CODE END Includes */
@@ -37,6 +41,15 @@ extern "C" {
 /* USER CODE END Private defines */
 
 void MX_GPIO_Init(void);
+
+static inline void RS485_DE_TX(void) {
+    HAL_GPIO_WritePin(RS485_DE_GPIO_PORT, RS485_DE_GPIO_PIN, GPIO_PIN_SET);
+}
+
+static inline void RS485_DE_RX(void) {
+    HAL_GPIO_WritePin(RS485_DE_GPIO_PORT, RS485_DE_GPIO_PIN, GPIO_PIN_RESET);
+}
+
 
 /* USER CODE BEGIN Prototypes */
 

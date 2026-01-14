@@ -2,7 +2,7 @@
 #include "stream_router.h"
 
 
-// 接收状态机 
+// 接收帧状态机 
 typedef enum {
   STREAM_USART1_RX_STATE_WAIT_ADDR = 0,   // 等待设备终端地址
   STREAM_USART1_RX_STATE_SEND_FRAME,      // 发送数据帧
@@ -18,14 +18,26 @@ stream_ring_queue_adapter_t usart1_tx_frame_queue_handle;         // 发送帧�
 stream_ring_queue_adapter_t usart1_rx_buf_queue_handle;           // 接收字节流缓冲区句柄
 stream_ring_queue_adapter_t usart1_tx_buf_queue_handle;           // 发送字节流缓冲区句柄
 
-static stream_rx_state_t usart1_rx_state = STREAM_USART1_RX_STATE_WAIT_ADDR;  // 状态机标志
+stream_usart_bus_ctrl_t usart1_bus;                                    // 串口1总线管理
+static stream_rx_state_t usart1_rx_state = STREAM_USART1_RX_STATE_WAIT_ADDR;  // 接收帧处理状态机标志
 static uint8_t           current_frame_address = 0xFF;                        // 当前帧终端设备地址
 static uint16_t          current_frame_offset = 0;                            // 当前帧相对于帧头的偏移量，单位字节
 static stream_frame_describe_t current_frame;                                 // 用于存储、弹出当前接收帧描述符
 
 
+// 通信总线初始化
+static void stream_usart_bus_init(stream_usart_bus_ctrl_t *bus, UART_HandleTypeDef *huart, bool is_rs485, stream_ring_queue_adapter_t *tx_buf, stream_ring_queue_adapter_t *frame_q, uint32_t timeout_ms)
+{
+    bus->huart = huart;
+    bus->is_rs485 = is_rs485;
+    bus->tx_buf_q = tx_buf;
+    bus->frame_q  = frame_q;
+    bus->bus_state = STREAM_RS485_BUS_STATE_IDLE;
+    bus->resp_timeout_ms = timeout_ms;
+}
+
 // stream 层初始化
-void stream_init(void)
+void stream_init(UART_HandleTypeDef *huart)
 {
     // 创建各环形队列的通用适配器句柄, 将具体队列结构包装为通用 stream_ring_queue_adapter_t
     usart1_rx_frame_queue_handle = stream_frame_queue_adapter(&usart1_rx_frame_queue);
@@ -38,6 +50,9 @@ void stream_init(void)
     stream_ring_queue_init(&usart1_tx_frame_queue_handle);
     stream_ring_queue_init(&usart1_rx_buf_queue_handle);
     stream_ring_queue_init(&usart1_tx_buf_queue_handle);
+
+    // 初始化通信总线
+    stream_usart_bus_init(&usart1_bus, huart, true, &usart1_tx_buf_queue_handle, &usart1_tx_frame_queue_handle, 5);
 }
 
 // 注册通信终端设备
@@ -53,38 +68,45 @@ void stream_usart1_tx_submit(UART_HandleTypeDef *huart, const uint8_t *pData, ui
     return ;
   }
 
-  if(stream_ring_queue_space(&usart1_tx_buf_queue_handle) < size) { // 溢出，丢弃当前帧
+  if(stream_ring_queue_space(usart1_bus.tx_buf_q) < size) { // 溢出，丢弃当前帧
     return ;
   }
   
   stream_frame_describe_t frame = {         // 记录数据帧
-    .frame_start = *usart1_tx_buf_queue_handle.tail,
+    .frame_start = *(usart1_bus.tx_buf_q->tail),
     .frame_len = size,
   };
 
   for (uint16_t i = 0; i < size; i++) {     // 缓存数据帧  
-    stream_ring_queue_push(&usart1_tx_buf_queue_handle,&pData[i]);
+    stream_ring_queue_push(usart1_bus.tx_buf_q,&pData[i]);
   }
 
-  stream_ring_queue_push(&usart1_tx_frame_queue_handle,&frame);
+  stream_ring_queue_push(usart1_bus.frame_q,&frame);
 }
 
 // 发送缓冲区数据，按帧发送
 void stream_usart1_tx_process(UART_HandleTypeDef *huart)
 {
-  uint8_t byte;
-
-  if (huart->Instance != USART1) 
-  {
+  if (huart->Instance != USART1) {
     return ;
   }
 
-  if(stream_ring_queue_pop(&usart1_tx_buf_queue_handle,&byte) != true)  // 提取一字节数据
-  {
-    return ;
+  if (usart1_bus.bus_state == STREAM_RS485_BUS_STATE_IDLE && !stream_ring_queue_is_empty(usart1_bus.frame_q)) { // 空闲 → 启动发送
+    stream_ring_queue_pop(usart1_bus.frame_q, &usart1_bus.current_frame);
+    usart1_bus.sent_count = 0;
+    if (usart1_bus.is_rs485) {
+      RS485_DE_TX();
+    }
+    usart1_bus.bus_state = STREAM_RS485_BUS_STATE_TX;
+    __HAL_UART_ENABLE_IT(usart1_bus.huart, UART_IT_TXE);  // 启动 TXE 中断
   }
 
-  HAL_UART_Transmit_IT(&huart1 ,&byte ,sizeof(byte));         // 调用 huart TXE 中断开始发送数据，TC 中断收尾
+  if (usart1_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {  // 等待应答 → 超时检测
+    if (HAL_GetTick() - usart1_bus.wait_resp_tick >= usart1_bus.resp_timeout_ms) {
+      // 应答超时
+      usart1_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+    }
+  }
 }
 
 // 分配串口接收缓冲区内的数据，单字节推进

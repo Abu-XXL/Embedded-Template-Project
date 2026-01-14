@@ -203,27 +203,57 @@ void SysTick_Handler(void)
   */
 void USART1_IRQHandler(void)
 {
-  /* USER CODE BEGIN USART1_IRQn 0 */
-  static uint8_t data;
-
   static stream_frame_describe_t frame = {
     .frame_start = 0,
     .frame_len = 0,
   };
 
-  if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_RXNE)) {
-    // 读取串口数据
-    data = (uint8_t)(huart1.Instance->DR & 0xFF);
+  uint32_t sr = USART1->SR;
+
+  if (sr & USART_SR_TXE) {
+    uint8_t byte;
+
+    if (usart1_bus.sent_count >= usart1_bus.current_frame.frame_len) {
+      __HAL_UART_DISABLE_IT(usart1_bus.huart, UART_IT_TXE);
+      __HAL_UART_ENABLE_IT(usart1_bus.huart, UART_IT_TC);
+      return;
+    }
+
+    stream_ring_queue_pop(usart1_bus.tx_buf_q, &byte);
+    usart1_bus.huart->Instance->DR = byte;
+    usart1_bus.sent_count++;
+  }
+
+  if (sr & USART_SR_TC) {
+    __HAL_UART_DISABLE_IT(usart1_bus.huart, UART_IT_TC);
+
+    if (usart1_bus.is_rs485) {
+      RS485_DE_RX();
+      usart1_bus.bus_state = STREAM_RS485_BUS_STATE_WAIT_REPLY;
+      usart1_bus.wait_resp_tick = HAL_GetTick();
+    } else {
+      usart1_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+    }
+  }
+
+  if (sr & USART_SR_RXNE) {
+    uint8_t byte = USART1->DR;
+    if (usart1_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {
+      usart1_bus.bus_state = STREAM_RS485_BUS_STATE_RX;
+    }
     // 数据入队
-    stream_ring_queue_push(&usart1_rx_buf_queue_handle, &data);
+    stream_ring_queue_push(&usart1_rx_buf_queue_handle, &byte);
     // 记录帧长
     frame.frame_len++;
   }
 
-  if(__HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE))
-  {
-    // 清除 IDLE 中断标志位
-    __HAL_UART_CLEAR_IDLEFLAG(&huart1);
+  if (sr & USART_SR_IDLE) {
+    __HAL_UART_CLEAR_IDLEFLAG(usart1_bus.huart);
+
+    if (usart1_bus.bus_state == STREAM_RS485_BUS_STATE_RX) {
+        usart1_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+    }
+
     if (frame.frame_len > 0) {    // 有效帧
       // 计算帧头位置
       frame.frame_start = (*usart1_rx_buf_queue_handle.tail + usart1_rx_buf_queue_handle.capacity - frame.frame_len) % usart1_rx_buf_queue_handle.capacity;
@@ -233,12 +263,8 @@ void USART1_IRQHandler(void)
       frame.frame_len = 0;
     }
   }
-  /* USER CODE END USART1_IRQn 0 */
-  HAL_UART_IRQHandler(&huart1);
-  /* USER CODE BEGIN USART1_IRQn 1 */
-
-  /* USER CODE END USART1_IRQn 1 */
 }
+
 
 /* USER CODE BEGIN 1 */
 
