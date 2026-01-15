@@ -210,7 +210,6 @@ void USART1_IRQHandler()
 
 void USART3_IRQHandler(void)
 {
-  printf("ISR\t\n");
   static stream_frame_describe_t frame = {
     .frame_start = 0,
     .frame_len = 0,
@@ -222,13 +221,11 @@ void USART3_IRQHandler(void)
     uint8_t byte = USART3->DR;
     if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {
       usart3_bus.bus_state = STREAM_RS485_BUS_STATE_RX;
-      printf("start rx\r\n");
     }
     // 数据入队
     stream_ring_queue_push(&usart3_rx_buf_queue_handle, &byte);
     // 记录帧长
     frame.frame_len++;
-    printf("enter rx");
   }
 
   if ((sr & USART_SR_IDLE) && (USART3->CR1 & USART_CR1_IDLEIE)) {
@@ -245,7 +242,6 @@ void USART3_IRQHandler(void)
 
     if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_RX) {
         usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
-        printf("rx end\r\n");
     }
   }
 
@@ -255,10 +251,7 @@ void USART3_IRQHandler(void)
       stream_ring_queue_pop(usart3_bus.tx_buf_q, &byte);
       usart3_bus.huart->Instance->DR = byte;
       usart3_bus.sent_count++;
-      // printf("tx:%dcount:%d\t\n",usart3_bus.sent_count,usart3_bus.current_frame.frame_len);
-      printf("%d ",byte);
     } else {
-      printf("\t\n");
       __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TXE);
       __HAL_UART_ENABLE_IT(usart3_bus.huart, UART_IT_TC);
     }
@@ -266,7 +259,6 @@ void USART3_IRQHandler(void)
 
   if ((sr & USART_SR_TC) && (USART3->CR1 & USART_CR1_TCIE)) {
     __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TC);
-    printf("last byte\r\n");
     usart3_bus.tx_done_tick = HAL_GetTick();
     usart3_bus.bus_state = STREAM_RS485_BUS_STATE_TX_DONE_WAIT;
   }

@@ -53,7 +53,7 @@ void stream_init(UART_HandleTypeDef *huart)
     stream_ring_queue_init(&usart3_tx_buf_queue_handle);
 
     // 初始化通信总线
-    stream_usart_bus_init(&usart3_bus, huart, true, &usart3_tx_buf_queue_handle, &usart3_tx_frame_queue_handle, 3, 20);
+    stream_usart_bus_init(&usart3_bus, huart, true, &usart3_tx_buf_queue_handle, &usart3_tx_frame_queue_handle, 3, 500);
 }
 
 // 注册通信终端设备
@@ -98,12 +98,10 @@ void stream_usart3_tx_process(UART_HandleTypeDef *huart)
     if (usart3_bus.is_rs485) {
       RS485_DE_TX();
     }
-    printf("start tx\t\n");
     usart3_bus.bus_state = STREAM_RS485_BUS_STATE_TX;
     __HAL_UART_ENABLE_IT(usart3_bus.huart, UART_IT_TXE);  // 启动 TXE 中断
   }
 
-/* TX 完成 → 延时切 RX */
   if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_TX_DONE_WAIT) {
     if (HAL_GetTick() - usart3_bus.tx_done_tick >= usart3_bus.tx2rx_delay_ms) {
       
@@ -121,7 +119,6 @@ void stream_usart3_tx_process(UART_HandleTypeDef *huart)
   if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {  // 等待应答 → 超时检测
     if (HAL_GetTick() - usart3_bus.wait_resp_tick >= usart3_bus.resp_timeout_ms) {
       // 应答超时
-      printf("overtime\t\n");
       usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
     }
   }
@@ -150,15 +147,15 @@ void stream_usart3_rx_process(UART_HandleTypeDef *huart)
     case STREAM_USART3_RX_STATE_WAIT_ADDR: {  // 赋值终端设备地址
       current_frame_offset++;
       current_frame_address = byte;
-      stream_dev_dispatcher_dispatch_byte(STREAM_CHANNEL_USART1, STREAM_PROTOCOL_MODBUS_RTU, current_frame_address, byte);
+      stream_dev_dispatcher_dispatch_byte(STREAM_CHANNEL_USART3, STREAM_PROTOCOL_MODBUS_RTU, current_frame_address, byte);
       usart3_rx_state = STREAM_USART3_RX_STATE_SEND_FRAME;
       break;
     }
     case STREAM_USART3_RX_STATE_SEND_FRAME: { // 适配发送数据帧 
-      if (current_frame_offset < current_frame.frame_len) {
-        current_frame_offset++;
-        stream_dev_dispatcher_dispatch_byte(STREAM_CHANNEL_USART1, STREAM_PROTOCOL_MODBUS_RTU, current_frame_address, byte);
-      } else {
+      stream_dev_dispatcher_dispatch_byte(STREAM_CHANNEL_USART3, STREAM_PROTOCOL_MODBUS_RTU, current_frame_address, byte);
+      current_frame_offset++;
+      
+      if (current_frame_offset >= current_frame.frame_len) {
         stream_ring_queue_pop(&usart3_rx_frame_queue_handle, &current_frame); // 取出/丢弃当前帧
         current_frame_offset = 0;                                // 重置偏移量
         current_frame_address = 0xFF;                            // 重置设备地址

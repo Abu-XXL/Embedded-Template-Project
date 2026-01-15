@@ -88,16 +88,25 @@ void pipe_air_velocity_command_task(void)
 
 void temperature_command_task(void)
 {
+  static uint16_t sv = 0;
+
   // 读取 [温度测量值][LED状态][温度设定值]
   temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_READ_REG, TEMPERATURE_CH_B_ADDR_PV,TEMPERATURE_CH_B_READ_REG_LENGTH);
 
-  // TODO 写寄存数据 ... ...
+  // 写寄存数据 
+  temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_WRITE_REG, TEMPERATURE_CH_B_ADDR_SV, sv);
+
+  if (sv < 30) {
+    sv++;
+  } else {
+    sv = 0;
+  } 
 }
 
 void data_updata_task(uint16_t *pv, uint16_t *sv)
 {
   // 读取数据上报
-  temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPERATURE_CH_B_ADDR_PV, pv,sizeof(pv));
-  temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPERATURE_CH_B_ADDR_SV, sv,sizeof(sv));
+  temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_PV, pv,sizeof(*pv));
+  temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_SV, sv,sizeof(*sv));
 }
 

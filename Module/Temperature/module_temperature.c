@@ -64,15 +64,15 @@ void temperature_ch_b_init(uint8_t device_index, stream_channel_t dev_channel, u
 }
 
 // 读取设备 已获取/缓存 的寄存器数据
-void temperature_ch_b_get_state(temperature_ch_b_dev_addr_t devAddr, temperature_ch_b_reg_addr_t regAddr, void* out_buf, uint16_t len)
+void temperature_ch_b_get_state(temperature_ch_b_dev_no_t devNo, temperature_ch_b_reg_addr_t regAddr, void* out_buf, uint16_t len)
 {
     switch (regAddr)
     {
     case TEMPERATURE_CH_B_ADDR_PV:
-        memcpy(out_buf, &temperature_ch_b_dev_contexts[devAddr].data.pv, len);
+        memcpy(out_buf, &temperature_ch_b_dev_contexts[devNo].data.pv, len);
         break;
     case TEMPERATURE_CH_B_ADDR_SV:
-        memcpy(out_buf, &temperature_ch_b_dev_contexts[devAddr].data.sv, len);
+        memcpy(out_buf, &temperature_ch_b_dev_contexts[devNo].data.sv, len);
         break;
     default:
         break;
@@ -134,8 +134,7 @@ static void temperature_ch_b_recv_frame(uint8_t byte, void *context)
 
     switch (ctx->state) {
     case TEMPERATURE_CH_B_RX_STATE_WAIT_ADDRESS: {      // 地址码
-        ctx->buffer[0] = byte;
-        ctx->length = 1;
+        ctx->buffer[ctx->length++] = byte;
         ctx->state = TEMPERATURE_CH_B_RX_STATE_WAIT_FUNCTION;
         break;
     }
@@ -159,7 +158,7 @@ static void temperature_ch_b_recv_frame(uint8_t byte, void *context)
     }
     case TEMPERATURE_CH_B_RX_STATE_READ_WAIT_LEN: {     // 读寄存器应答
         ctx->buffer[ctx->length++] = byte;
-        ctx->expected_length = byte + 3 + TEMPERATURE_CH_B_CRC_LENGTH; // addr+func+len+data+crc
+        ctx->expected_length = byte + 3 + TEMPERATURE_CH_B_CRC_LENGTH;
         ctx->state = TEMPERATURE_CH_B_RX_STATE_READ_RECV_DATA;
         break;
     }
@@ -176,6 +175,7 @@ static void temperature_ch_b_recv_frame(uint8_t byte, void *context)
     case TEMPERATURE_CH_B_RX_STATE_WRITE_RECV_REG_L:
     case TEMPERATURE_CH_B_RX_STATE_WRITE_RECV_DATA_H:
     case TEMPERATURE_CH_B_RX_STATE_WRITE_RECV_DATA_L: {
+
         ctx->buffer[ctx->length++] = byte;
 
         if (ctx->state == TEMPERATURE_CH_B_RX_STATE_WRITE_RECV_DATA_L)
@@ -196,7 +196,7 @@ static void temperature_ch_b_recv_frame(uint8_t byte, void *context)
     case TEMPERATURE_CH_B_RX_STATE_RECV_CRC_HIGH: {     // CRC高八位
         ctx->buffer[ctx->length++] = byte;
 
-        uint16_t recv_crc = (ctx->buffer[ctx->length - 2] << 8) | ctx->buffer[ctx->length - 1];
+        uint16_t recv_crc = ctx->buffer[ctx->length - 2] | (ctx->buffer[ctx->length - 1] << 8);
 
         if (modbus_crc16_check(ctx->buffer, ctx->length - 2, recv_crc))
         {
@@ -207,9 +207,9 @@ static void temperature_ch_b_recv_frame(uint8_t byte, void *context)
             }
             else if (ctx->last_function_code == TEMPEATURE_CH_B_CMD_WRITE_REG)
             {
-                uint16_t reg = (ctx->buffer[2] << 8) | ctx->buffer[3];
+                uint16_t reg = (ctx->buffer[3] << 8) | ctx->buffer[4];
 
-                uint16_t value = (ctx->buffer[4] << 8) | ctx->buffer[5];
+                uint16_t value = (ctx->buffer[5] << 8) | ctx->buffer[6];
 
                 if (reg == TEMPERATURE_CH_B_ADDR_SV)
                 {
