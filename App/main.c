@@ -36,13 +36,13 @@ int main(void)
       temperature_command_task();
     }
 
-    if(HAL_GetTick() - task_get_data_tick() >= DATA_TASK_PERIOD_MS)
-    {
-      uint16_t pv,sv;
-      task_set_data_tick(HAL_GetTick());
-      data_updata_task(&pv,&sv);
-      printf("pv: %d\tsv: %d\t\n",pv,sv);
-    }
+    // if(HAL_GetTick() - task_get_data_tick() >= DATA_TASK_PERIOD_MS)
+    // {
+    //   uint16_t pv,sv;
+    //   task_set_data_tick(HAL_GetTick());
+    //   data_updata_task(&pv,&sv);
+    //   printf("pv: %d\tsv: %d\t\n",pv,sv);
+    // }
 
     // 数据接收协议解析
     stream_service_task();

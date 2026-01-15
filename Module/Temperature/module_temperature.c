@@ -80,21 +80,42 @@ void temperature_ch_b_get_state(temperature_ch_b_dev_addr_t devAddr, temperature
 }
 
 // 发送温湿度传感器指令
-void temperature_ch_b_operational_cmd(temperature_ch_b_dev_addr_t devAddr, temperature_ch_b_cmd_t cmd, temperature_ch_b_reg_addr_t regAddr, uint8_t regLen)
-{
-    // 打包数据帧
-    temperature_ch_b_tx_frame_t txFrame;
-    txFrame.devAddr = devAddr;
-    txFrame.cmd = cmd;
-    txFrame.regAddr = regAddr;
-    txFrame.regLen = regLen;
-    uint16_t crc16 = modbus_crc16_calc((uint8_t *)&txFrame, sizeof(temperature_ch_b_tx_frame_t) - TEMPERATURE_CH_B_CRC_LENGTH);
-    txFrame.crc_low = (uint8_t)(crc16 & 0xFF);
-    txFrame.crc_high = (uint8_t)((crc16 >> 8) & 0xFF);
+// void temperature_ch_b_operational_cmd(temperature_ch_b_dev_addr_t devAddr, temperature_ch_b_cmd_t cmd, temperature_ch_b_reg_addr_t regAddr, uint16_t regLen)
+// {
+//     // 打包数据帧
+//     temperature_ch_b_tx_frame_t txFrame;
+//     txFrame.devAddr = devAddr;
+//     txFrame.cmd = cmd;
+//     txFrame.regAddr = regAddr;
+//     txFrame.regLen = regLen;
+//     uint16_t crc16 = modbus_crc16_calc((uint8_t *)&txFrame, sizeof(temperature_ch_b_tx_frame_t) - TEMPERATURE_CH_B_CRC_LENGTH);
+//     txFrame.crc_low = (uint8_t)(crc16 & 0xFF);
+//     txFrame.crc_high = (uint8_t)((crc16 >> 8) & 0xFF);
 
-    // 发送数据帧
-    stream_usart3_tx_submit(&huart3 ,(uint8_t *)&txFrame ,sizeof(temperature_ch_b_tx_frame_t));
+//     // 发送数据帧
+//     stream_usart3_tx_submit(&huart3 ,(uint8_t *)&txFrame ,sizeof(temperature_ch_b_tx_frame_t));
+// }
+
+void temperature_ch_b_operational_cmd(temperature_ch_b_dev_addr_t devAddr, temperature_ch_b_cmd_t cmd, temperature_ch_b_reg_addr_t regAddr, uint16_t regLen)
+{
+    uint8_t frame[8];
+
+    frame[0] = (uint8_t)devAddr;
+    frame[1] = (uint8_t)cmd;
+
+    frame[2] = (uint8_t)((regAddr >> 8) & 0xFF);
+    frame[3] = (uint8_t)(regAddr & 0xFF);
+
+    frame[4] = (uint8_t)((regLen >> 8) & 0xFF);
+    frame[5] = (uint8_t)(regLen & 0xFF);
+
+    uint16_t crc = modbus_crc16_calc(frame, 6);
+    frame[6] = (uint8_t)(crc & 0xFF);        // CRC Low
+    frame[7] = (uint8_t)((crc >> 8) & 0xFF); // CRC High
+
+    stream_usart3_tx_submit(&huart3, frame, sizeof(frame));
 }
+
 
 // 重置终端设备状态机
 static void temperature_ch_b_recv_reset(temperature_ch_b_context_t *ctx)

@@ -15,6 +15,8 @@ typedef struct {                              // 串口发送引擎、缓冲管�
   stream_ring_queue_adapter_t *frame_q;       // 发送帧描述表
   stream_frame_describe_t current_frame;      // 当前帧
   uint16_t sent_count;                        // 当前帧已发送字节数
+  uint32_t tx_done_tick;                      // TC 到达时间
+  uint32_t tx2rx_delay_ms;                    // 发送完成到切 RX 的延时
   uint32_t wait_resp_tick;                    // 应答开始时间
   uint32_t resp_timeout_ms;                   // 应答超时时间
 } stream_usart_bus_ctrl_t;

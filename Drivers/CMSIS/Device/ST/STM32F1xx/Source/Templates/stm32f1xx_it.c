@@ -210,6 +210,7 @@ void USART1_IRQHandler()
 
 void USART3_IRQHandler(void)
 {
+  printf("ISR\t\n");
   static stream_frame_describe_t frame = {
     .frame_start = 0,
     .frame_len = 0,
@@ -217,49 +218,21 @@ void USART3_IRQHandler(void)
 
   uint32_t sr = USART3->SR;
 
-  if (sr & USART_SR_TXE) {
-    uint8_t byte;
-
-    if (usart3_bus.sent_count >= usart3_bus.current_frame.frame_len) {
-      __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TXE);
-      __HAL_UART_ENABLE_IT(usart3_bus.huart, UART_IT_TC);
-      return;
-    }
-
-    stream_ring_queue_pop(usart3_bus.tx_buf_q, &byte);
-    usart3_bus.huart->Instance->DR = byte;
-    usart3_bus.sent_count++;
-  }
-
-  if (sr & USART_SR_TC) {
-    __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TC);
-
-    if (usart3_bus.is_rs485) {
-      RS485_DE_RX();
-      usart3_bus.bus_state = STREAM_RS485_BUS_STATE_WAIT_REPLY;
-      usart3_bus.wait_resp_tick = HAL_GetTick();
-    } else {
-      usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
-    }
-  }
-
-  if (sr & USART_SR_RXNE) {
+  if ((sr & USART_SR_RXNE) && (USART3->CR1 & USART_CR1_RXNEIE)) {
     uint8_t byte = USART3->DR;
     if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {
       usart3_bus.bus_state = STREAM_RS485_BUS_STATE_RX;
+      printf("start rx\r\n");
     }
     // 数据入队
     stream_ring_queue_push(&usart3_rx_buf_queue_handle, &byte);
     // 记录帧长
     frame.frame_len++;
+    printf("enter rx");
   }
 
-  if (sr & USART_SR_IDLE) {
+  if ((sr & USART_SR_IDLE) && (USART3->CR1 & USART_CR1_IDLEIE)) {
     __HAL_UART_CLEAR_IDLEFLAG(usart3_bus.huart);
-
-    if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_RX) {
-        usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
-    }
 
     if (frame.frame_len > 0) {    // 有效帧
       // 计算帧头位置
@@ -269,6 +242,33 @@ void USART3_IRQHandler(void)
       // 状态清零
       frame.frame_len = 0;
     }
+
+    if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_RX) {
+        usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+        printf("rx end\r\n");
+    }
+  }
+
+  if ((sr & USART_SR_TXE) && (USART3->CR1 & USART_CR1_TXEIE)) {
+    if (usart3_bus.sent_count < usart3_bus.current_frame.frame_len) {
+      uint8_t byte;
+      stream_ring_queue_pop(usart3_bus.tx_buf_q, &byte);
+      usart3_bus.huart->Instance->DR = byte;
+      usart3_bus.sent_count++;
+      // printf("tx:%dcount:%d\t\n",usart3_bus.sent_count,usart3_bus.current_frame.frame_len);
+      printf("%d ",byte);
+    } else {
+      printf("\t\n");
+      __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TXE);
+      __HAL_UART_ENABLE_IT(usart3_bus.huart, UART_IT_TC);
+    }
+  }
+
+  if ((sr & USART_SR_TC) && (USART3->CR1 & USART_CR1_TCIE)) {
+    __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TC);
+    printf("last byte\r\n");
+    usart3_bus.tx_done_tick = HAL_GetTick();
+    usart3_bus.bus_state = STREAM_RS485_BUS_STATE_TX_DONE_WAIT;
   }
 }
 
