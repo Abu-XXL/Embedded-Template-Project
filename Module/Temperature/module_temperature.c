@@ -207,9 +207,9 @@ static void temperature_ch_b_recv_frame(uint8_t byte, void *context)
             }
             else if (ctx->last_function_code == TEMPEATURE_CH_B_CMD_WRITE_REG)
             {
-                uint16_t reg = (ctx->buffer[3] << 8) | ctx->buffer[4];
+                uint16_t reg = (ctx->buffer[2] << 8) | ctx->buffer[3];
 
-                uint16_t value = (ctx->buffer[5] << 8) | ctx->buffer[6];
+                uint16_t value = (ctx->buffer[4] << 8) | ctx->buffer[5];
 
                 if (reg == TEMPERATURE_CH_B_ADDR_SV)
                 {

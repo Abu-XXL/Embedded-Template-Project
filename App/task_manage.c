@@ -6,7 +6,6 @@
 static uint32_t ElectricalMeter_Task_Tick;
 static uint32_t PipeAirVelocity_Task_Tick;
 static uint32_t Temperature_Task_Tick;
-static uint32_t Data_Task_Tick;
 
 // 任务时间戳初始化
 void task_tick_init(void)
@@ -14,7 +13,6 @@ void task_tick_init(void)
   ElectricalMeter_Task_Tick = HAL_GetTick();
   PipeAirVelocity_Task_Tick = HAL_GetTick();
   Temperature_Task_Tick = HAL_GetTick();
-  Data_Task_Tick = HAL_GetTick();
 }
 
 // 模块通信初始化
@@ -44,11 +42,6 @@ uint32_t task_get_temperature_tick(void)
   return Temperature_Task_Tick;
 }
 
-uint32_t task_get_data_tick(void)
-{
-  return Data_Task_Tick;
-}
-
 void task_set_electrical_Meter_tick(uint32_t tick)
 {
   ElectricalMeter_Task_Tick = tick;
@@ -64,49 +57,113 @@ void task_set_temperature_tick(uint32_t tick)
   Temperature_Task_Tick = tick;
 }
 
-void task_set_data_tick(uint32_t tick)
-{
-  Data_Task_Tick = tick;
-}
-
 // 调度通信通道的服务
-void stream_service_task(void)
+void task_stream_service(void)
 {
   stream_usart3_rx_process(&huart3);    // 解析 usart3 通道缓冲区数据到 485 总线 
   stream_usart3_tx_process(&huart3);    // 发送 usart3 通道缓冲区数据到 485 总线 
 }
 
-void electrical_meter_command_task(void)
+// TODO 更新电表传感器数据
+void task_update_data_electrical_meter_command(void)
 {
-  // TODO 电表任务 
 }
 
-void pipe_air_velocity_command_task(void)
+// TODO 更新管道风速传感器数据
+void task_update_data_pipe_air_velocity(void)
 {
-  // TODO 管道风速任务 
 }
 
-void temperature_command_task(void)
+// 更新温度传感器数据 - PV、SV
+void task_update_data_temperature(void)
 {
-  static uint16_t sv = 0;
-
   // 读取 [温度测量值][LED状态][温度设定值]
   temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_READ_REG, TEMPERATURE_CH_B_ADDR_PV,TEMPERATURE_CH_B_READ_REG_LENGTH);
-
-  // 写寄存数据 
-  temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_WRITE_REG, TEMPERATURE_CH_B_ADDR_SV, sv);
-
-  if (sv < 30) {
-    sv++;
-  } else {
-    sv = 0;
-  } 
 }
 
-void data_updata_task(uint16_t *pv, uint16_t *sv)
+
+// 控制电表开关
+void task_control_temperature(uint16_t devNo, uint16_t paramData)
+{
+  switch (devNo)
+  {
+  case 0x00:  // TODO 电表设备一号 将 0x00 更换为设备号宏
+    break;
+  
+  case 0x01:  // TODO 电表设备二号 将 0x01 更换为设备号宏
+    break;
+  
+  default:
+    break;
+  }
+}
+
+// 设定温控温度
+void task_set_sv_temperature(uint16_t sv)
+{
+  temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_WRITE_REG, TEMPERATURE_CH_B_ADDR_SV, sv);
+}
+
+void task_get_data_temperature(uint16_t *pv, uint16_t *sv)
 {
   // 读取数据上报
   temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_PV, pv,sizeof(*pv));
   temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_SV, sv,sizeof(*sv));
+}
+
+// 获取所有传感器数据
+void task_get_sensor_data(void)
+{
+  // TODO 采样总管温氧气湿度
+  uint16_t data1 = 0,data2 = 0;
+
+  // TODO 风速
+  uint16_t wind_speed = 0;
+
+  // TODO 采样总管电压
+  uint16_t main_v = 0;
+
+  // TODO 采样总管电流
+  uint16_t main_i = 0;
+
+  // TODO 采样总管功率
+  uint16_t main_p = 0;
+
+  // TODO 采样支管电压
+  uint16_t branch_v = 0;
+
+  // TODO 采样支管电流
+  uint16_t branch_i = 0;
+
+  // TODO 采样支管功率
+  uint16_t branch_p = 0;
+
+  // 采样支管温度
+  uint16_t pv = 0;
+  // 采样支管温度设定值
+  uint16_t sv = 0;
+  task_get_data_temperature(&pv, &sv);
+
+  // 输出
+  printf("$01%04X%04X"
+     "02%04X"
+     "03%04X"
+     "04%04X"
+     "05%04X"
+     "06%04X"
+     "07%04X"
+     "08%04X"
+     "09%04X"
+     "0A%04X&",
+     data1, data2,    // 采样总管温氧气湿度
+     wind_speed,      // 风速
+     main_v,          // 采样总管电压
+     main_i,          // 采样总管电流
+     main_p,          // 采样总管功率
+     branch_v,        // 采样支管电压
+     branch_i,        // 采样支管电流
+     branch_p,        // 采样支管功率
+     pv,              // 采样支管温度
+     sv);             // 采样总管温控设定值
 }
 
