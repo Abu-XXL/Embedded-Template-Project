@@ -9,6 +9,7 @@
 #define ELECTRICALMETER_TASK_PERIOD_MS  500   // 电表任务指令周期
 #define PIPEAIRVELOCITY_TASK_PERIOD_MS  500   // 管道风速任务指令周期
 #define TEMPERATURE_TASK_PERIOD_MS      500   // 温度传感器任务指令周期
+#define HUMIDITY_TASK_PERIOD_MS         500   // 湿度传感器任务指令周期
 
 
 void task_tick_init(void);
@@ -21,11 +22,15 @@ uint32_t task_get_pipe_air_velocity_tick(void);
 
 uint32_t task_get_temperature_tick(void);
 
+uint32_t task_get_humidity_tick(void);
+
 void task_set_electrical_Meter_tick(uint32_t tick);
 
 void task_set_pipe_air_velocity_tick(uint32_t tick);
 
 void task_set_temperature_tick(uint32_t tick);
+
+void task_set_humidity_tick(uint32_t tick);
 
 
 // 任务接口
@@ -37,11 +42,15 @@ void task_update_data_pipe_air_velocity(void);
 
 void task_update_data_temperature(void);
 
+void task_update_data_humidity(void);
+
 void task_control_temperature(uint16_t devNo, uint16_t paramData);
 
 void task_set_sv_temperature(uint16_t sv);
 
 void task_get_data_wind_speed(uint16_t *wind_speed);
+
+void task_get_data_humidity(uint16_t *humidity, uint16_t *temperature);
 
 void task_get_data_temperature(uint16_t *pv, uint16_t *sv);
 

@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F103xB</Define>
               <Undefine></Undefine>
-              <IncludePath>../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include;..\App;..\Module;..\Stream;..\Bsp\GPIO;..\Bsp\USART;..\Module\Electrical_Meter;..\Module\Pipe_Air_Velocity;..\Module\Temperature</IncludePath>
+              <IncludePath>../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include;..\App;..\Module;..\Stream;..\Bsp\GPIO;..\Bsp\USART;..\Module\Electrical_Meter;..\Module\Pipe_Air_Velocity;..\Module\Temperature;..\Module\Humidity</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -428,6 +428,11 @@
               <FileName>module_temperature.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Module\Temperature\module_temperature.c</FilePath>
+            </File>
+            <File>
+              <FileName>module_humidity.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Module\Humidity\module_humidity.c</FilePath>
             </File>
           </Files>
         </Group>

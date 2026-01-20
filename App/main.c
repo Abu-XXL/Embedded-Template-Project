@@ -41,6 +41,12 @@ int main(void)
       task_update_data_temperature();
     }
 
+    if(HAL_GetTick() - task_get_humidity_tick() >= HUMIDITY_TASK_PERIOD_MS)
+    {
+      task_set_humidity_tick(HAL_GetTick());
+      task_update_data_humidity();
+    }
+
     // 数据接收协议解析
     task_stream_service();
   }

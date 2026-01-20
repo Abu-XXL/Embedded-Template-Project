@@ -6,6 +6,7 @@
 static uint32_t ElectricalMeter_Task_Tick;
 static uint32_t PipeAirVelocity_Task_Tick;
 static uint32_t Temperature_Task_Tick;
+static uint32_t Humidity_Task_Tick;
 
 // 定时任务时间戳初始化
 void task_tick_init(void)
@@ -13,6 +14,7 @@ void task_tick_init(void)
   ElectricalMeter_Task_Tick = HAL_GetTick();
   PipeAirVelocity_Task_Tick = HAL_GetTick();
   Temperature_Task_Tick = HAL_GetTick();
+  Humidity_Task_Tick = HAL_GetTick();
 }
 
 // 模块通信初始化
@@ -26,6 +28,9 @@ void task_module_stream_init(void)
 
   // 注册并初始化 管道风速传感器 串口三 485
   wind_speed_rs_fs_n01_9th_init(WIND_SPEED_RS_FS_N01_9TH_DEV_NO_1, STREAM_CHANNEL_USART3, WIND_SPEED_RS_FS_N01_9TH_DEV_ADDR_1);
+
+  // 注册并初始化 湿度传感器 串口三 485
+  humidity_rs_ws_n01_9th_init(HUMIDITY_RS_WS_N01_9TH_DEV_NO_1, STREAM_CHANNEL_USART3, HUMIDITY_RS_WS_N01_9TH_DEV_ADDR_1);
 
   // TODO 其他传感器 ... ... 
 }
@@ -45,6 +50,11 @@ uint32_t task_get_temperature_tick(void)
   return Temperature_Task_Tick;
 }
 
+uint32_t task_get_humidity_tick(void)
+{
+  return Humidity_Task_Tick;
+}
+
 void task_set_electrical_Meter_tick(uint32_t tick)
 {
   ElectricalMeter_Task_Tick = tick;
@@ -58,6 +68,11 @@ void task_set_pipe_air_velocity_tick(uint32_t tick)
 void task_set_temperature_tick(uint32_t tick)
 {
   Temperature_Task_Tick = tick;
+}
+
+void task_set_humidity_tick(uint32_t tick)
+{
+  Humidity_Task_Tick = tick;
 }
 
 // 调度通信通道的服务
@@ -96,6 +111,17 @@ void task_update_data_temperature(void)
   );
 }
 
+void task_update_data_humidity(void)
+{
+  // 读取 [温度测量值][LED状态][温度设定值]
+  humidity_rs_ws_n01_9th_operational_cmd(
+    HUMIDITY_RS_WS_N01_9TH_DEV_ADDR_1, 
+    HUMIDITY_RS_WS_N01_9TH_CMD_READ_REG, 
+    RS_WS_N01_9TH_ADDR_HUMIDITY,
+    HUMIDITY_RS_WS_N01_9TH_READ_REG_LENGTH
+  );
+}
+
 
 // 控制电表开关
 void task_control_temperature(uint16_t devNo, uint16_t paramData)
@@ -125,6 +151,13 @@ void task_get_data_wind_speed(uint16_t *wind_speed)
   wind_speed_rs_fs_n01_9th_get_data(WIND_SPEED_RS_FS_N01_9TH_DEV_NO_1, RS_FS_N01_9TH_ADDR_WIND_SPEED, wind_speed,sizeof(*wind_speed));
 }
 
+// 获取湿度传感器数据
+void task_get_data_humidity(uint16_t *humidity, uint16_t *temperature)
+{
+  humidity_rs_ws_n01_9th_get_data(HUMIDITY_RS_WS_N01_9TH_DEV_NO_1, RS_WS_N01_9TH_ADDR_HUMIDITY, humidity, sizeof(*humidity));
+  humidity_rs_ws_n01_9th_get_data(HUMIDITY_RS_WS_N01_9TH_DEV_NO_1, RS_WS_N01_9TH_ADDR_TEMPERATURE, temperature, sizeof(*temperature));
+}
+
 // 获取温度传感器数据
 void task_get_data_temperature(uint16_t *pv, uint16_t *sv)
 {
@@ -136,8 +169,8 @@ void task_get_data_temperature(uint16_t *pv, uint16_t *sv)
 void task_get_sensor_data(void)
 {
   // TODO 采样总管温氧气湿度
-  uint16_t data1 = 0,data2 = 0;
-
+  uint16_t humidity = 0,temperature = 0;
+  task_get_data_humidity(&humidity, &temperature);
   // TODO 风速
   uint16_t wind_speed = 0;
   task_get_data_wind_speed(&wind_speed);
@@ -177,7 +210,7 @@ void task_get_sensor_data(void)
      "08%04X"
      "09%04X"
      "0A%04X&",
-     data1, data2,    // 采样总管温氧气湿度
+     humidity, temperature,    // 采样总管温氧气湿度
      wind_speed,      // 风速
      main_v,          // 采样总管电压
      main_i,          // 采样总管电流
