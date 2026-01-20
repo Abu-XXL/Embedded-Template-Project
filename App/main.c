@@ -68,7 +68,7 @@ static bool ascii_frame_to_hex(uint8_t *ascii_frame, uint16_t ascii_frame_len, u
   if (ascii_frame_len != FRAME_ASCII_LEN) return false;
   
   // ASCII 数据帧起始位校验
-  if (ascii_frame[0] != 'S' || ascii_frame[ascii_frame_len - 1] != '&') return false;
+  if (ascii_frame[0] != '$' || ascii_frame[ascii_frame_len - 1] != '&') return false;
   
   // HEX 数据帧长度校验
   if (hex_frame_len < 8) return false;
@@ -146,13 +146,13 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
     // 指令分发
     switch (regAddr)
     {
-    case 0x00B1:  // TODO 电表1 将 0x00 更换为设备号宏
-      task_control_temperature(0x00, paramData);
+    case 0x00B1:  // 电表 1 控制
+      task_control_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_1, paramData);
       printf("%.*s", Size, rx_buf);
       break;
 
-    case 0x00B2:  // TODO 电表2 将 0x01 更换为设备号宏
-      task_control_temperature(0x01, paramData);
+    case 0x00B2:  // 电表 2 控制
+      task_control_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_2, paramData);
       printf("%.*s", Size, rx_buf);
       break;
 

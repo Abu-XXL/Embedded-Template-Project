@@ -44,9 +44,11 @@ void task_update_data_temperature(void);
 
 void task_update_data_humidity(void);
 
-void task_control_temperature(uint16_t devNo, uint16_t paramData);
+void task_control_electrical_meter(uint16_t devNo, uint16_t operation);
 
 void task_set_sv_temperature(uint16_t sv);
+
+void task_get_data_electrical_meter(uint16_t devNo, uint16_t *v, uint16_t *i, uint16_t *p);
 
 void task_get_data_wind_speed(uint16_t *wind_speed);
 

@@ -23,16 +23,20 @@ void task_module_stream_init(void)
   // 初始化字节流
   stream_init(&huart3);
 
-  // 注册并初始化 温度传感器 串口三 485
+  // 注册并初始化 串口三 485 温度传感器 
   temperature_ch_b_init(TEMPEATURE_CH_B_DEV_NO_1, STREAM_CHANNEL_USART3, TEMPEATURE_CH_B_DEV_ADDR_1); 
 
-  // 注册并初始化 管道风速传感器 串口三 485
+  // 注册并初始化 串口三 485 管道风速传感器 
   wind_speed_rs_fs_n01_9th_init(WIND_SPEED_RS_FS_N01_9TH_DEV_NO_1, STREAM_CHANNEL_USART3, WIND_SPEED_RS_FS_N01_9TH_DEV_ADDR_1);
 
-  // 注册并初始化 湿度传感器 串口三 485
+  // 注册并初始化 串口三 485 湿度传感器 
   humidity_rs_ws_n01_9th_init(HUMIDITY_RS_WS_N01_9TH_DEV_NO_1, STREAM_CHANNEL_USART3, HUMIDITY_RS_WS_N01_9TH_DEV_ADDR_1);
-
-  // TODO 其他传感器 ... ... 
+  
+  // 注册并初始化 串口三 485 支管排风扇电表传感器
+  electrical_meter_dds_init(ELECTRICAL_METER_DDS_DEV_NO_1, STREAM_CHANNEL_USART3,  ELECTRICAL_METER_DDS_DEV_ADDR_1);
+  
+  // 注册并初始化 串口三 485 总管采样电表传感器
+  electrical_meter_dds_init(ELECTRICAL_METER_DDS_DEV_NO_2, STREAM_CHANNEL_USART3, ELECTRICAL_METER_DDS_DEV_ADDR_2);
 }
 
 uint32_t task_get_electrical_Meter_tick(void)
@@ -82,9 +86,23 @@ void task_stream_service(void)
   stream_usart3_tx_process(&huart3);    // 发送 usart3 通道缓冲区数据到 485 总线 
 }
 
-// TODO 更新电表传感器数据
+// 更新电表传感器数据
 void task_update_data_electrical_meter_command(void)
 {
+  // 读取 电表分支排风扇 [电压][电流][功率]
+  electrical_meter_dds_operational_read_cmd( 
+    ELECTRICAL_METER_DDS_DEV_ADDR_1, 
+    ELECTRICAL_METER_DDS_CMD_READ_REG, 
+    ELECTRICAL_METER_DDS_ADDR_V, 
+    ELECTRICAL_METER_DDS_READ_REG_LENGTH
+  );
+  // 读取 电表总管采样 [电压][电流][功率]
+  electrical_meter_dds_operational_read_cmd( 
+    ELECTRICAL_METER_DDS_DEV_ADDR_2, 
+    ELECTRICAL_METER_DDS_CMD_READ_REG, 
+    ELECTRICAL_METER_DDS_ADDR_V, 
+    ELECTRICAL_METER_DDS_READ_REG_LENGTH
+  );
 }
 
 // 更新管道风速传感器数据
@@ -122,16 +140,31 @@ void task_update_data_humidity(void)
   );
 }
 
-
 // 控制电表开关
-void task_control_temperature(uint16_t devNo, uint16_t paramData)
+void task_control_electrical_meter(uint16_t devNo, uint16_t operation)
 {
   switch (devNo)
   {
-  case 0x00:  // TODO 电表设备一号 将 0x00 更换为设备号宏
+  case ELECTRICAL_METER_DDS_DEV_NO_1:  // 电表设备一号 将 0x00 更换为设备号宏
+    if(operation == 0x0001)
+    {
+      electrical_meter_dds_operational_write_cmd(ELECTRICAL_METER_DDS_DEV_ADDR_1, ELECTRICAL_METER_DDS_CMD_WRITE_REG, ELECTRICAL_METER_DDS_ADDR_SW, ELECTRICAL_METER_DDS_WRITE_REG_LENGTH, ELECTRICAL_METER_DDS_WRITE_NUM_BYTE, ELECTRICAL_METER_DDS_SW_ON_REG);
+    }
+    else if(operation == 0x0000)
+    {
+      electrical_meter_dds_operational_write_cmd(ELECTRICAL_METER_DDS_DEV_ADDR_1, ELECTRICAL_METER_DDS_CMD_WRITE_REG, ELECTRICAL_METER_DDS_ADDR_SW, ELECTRICAL_METER_DDS_WRITE_REG_LENGTH, ELECTRICAL_METER_DDS_WRITE_NUM_BYTE, ELECTRICAL_METER_DDS_SW_OUT_REG);
+    }
     break;
   
-  case 0x01:  // TODO 电表设备二号 将 0x01 更换为设备号宏
+  case ELECTRICAL_METER_DDS_DEV_NO_2:  // 电表设备二号 将 0x01 更换为设备号宏
+    if(operation == 0x0001)
+    {
+      electrical_meter_dds_operational_write_cmd(ELECTRICAL_METER_DDS_DEV_ADDR_2, ELECTRICAL_METER_DDS_CMD_WRITE_REG, ELECTRICAL_METER_DDS_ADDR_SW, ELECTRICAL_METER_DDS_WRITE_REG_LENGTH, ELECTRICAL_METER_DDS_WRITE_NUM_BYTE, ELECTRICAL_METER_DDS_SW_ON_REG);
+    }
+    else if(operation == 0x0000)
+    {
+      electrical_meter_dds_operational_write_cmd(ELECTRICAL_METER_DDS_DEV_ADDR_2, ELECTRICAL_METER_DDS_CMD_WRITE_REG, ELECTRICAL_METER_DDS_ADDR_SW, ELECTRICAL_METER_DDS_WRITE_REG_LENGTH, ELECTRICAL_METER_DDS_WRITE_NUM_BYTE, ELECTRICAL_METER_DDS_SW_OUT_REG);
+    }
     break;
   
   default:
@@ -143,6 +176,28 @@ void task_control_temperature(uint16_t devNo, uint16_t paramData)
 void task_set_sv_temperature(uint16_t sv)
 {
   temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_WRITE_REG, TEMPERATURE_CH_B_ADDR_SV, sv);
+}
+
+// 获取电表传感器数据
+void task_get_data_electrical_meter(uint16_t devNo, uint16_t *v, uint16_t *i, uint16_t *p)
+{
+  switch (devNo)
+  {
+  case ELECTRICAL_METER_DDS_DEV_NO_1:
+    electrical_meter_dds_get_data(ELECTRICAL_METER_DDS_DEV_NO_1,ELECTRICAL_METER_DDS_ADDR_V,v,sizeof(*v));
+    electrical_meter_dds_get_data(ELECTRICAL_METER_DDS_DEV_NO_1,ELECTRICAL_METER_DDS_ADDR_I,i,sizeof(*i));
+    electrical_meter_dds_get_data(ELECTRICAL_METER_DDS_DEV_NO_1,ELECTRICAL_METER_DDS_ADDR_P,p,sizeof(*p));
+    break;
+
+  case ELECTRICAL_METER_DDS_DEV_NO_2:
+    electrical_meter_dds_get_data(ELECTRICAL_METER_DDS_DEV_NO_2,ELECTRICAL_METER_DDS_ADDR_V,v,sizeof(*v));
+    electrical_meter_dds_get_data(ELECTRICAL_METER_DDS_DEV_NO_2,ELECTRICAL_METER_DDS_ADDR_I,i,sizeof(*i));
+    electrical_meter_dds_get_data(ELECTRICAL_METER_DDS_DEV_NO_2,ELECTRICAL_METER_DDS_ADDR_P,p,sizeof(*p));
+    break;
+  
+  default:
+    break;
+  }
 }
 
 // 获取管道风俗数据
@@ -168,31 +223,22 @@ void task_get_data_temperature(uint16_t *pv, uint16_t *sv)
 // 获取所有传感器数据
 void task_get_sensor_data(void)
 {
-  // TODO 采样总管温氧气湿度
+  // 采样总管温氧气湿度
   uint16_t humidity = 0,temperature = 0;
   task_get_data_humidity(&humidity, &temperature);
-  // TODO 风速
+  
+  // 风速
   uint16_t wind_speed = 0;
   task_get_data_wind_speed(&wind_speed);
 
-  // TODO 采样总管电压
-  uint16_t main_v = 0;
+  // 采样总管电压、采样总管电流、采样总管功率
+  uint16_t main_v = 0, main_i = 0, main_p = 0;
+  task_get_data_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_2, &main_v, &main_i, &main_p);
 
-  // TODO 采样总管电流
-  uint16_t main_i = 0;
-
-  // TODO 采样总管功率
-  uint16_t main_p = 0;
-
-  // TODO 采样支管电压
-  uint16_t branch_v = 0;
-
-  // TODO 采样支管电流
-  uint16_t branch_i = 0;
-
-  // TODO 采样支管功率
-  uint16_t branch_p = 0;
-
+  // 采样支管电压、采样支管电流、采样支管功率
+  uint16_t branch_v = 0, branch_i = 0, branch_p = 0;
+  task_get_data_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_1, &branch_v, &branch_i, &branch_p);
+  
   // 采样支管温度
   uint16_t pv = 0;
   // 采样支管温度设定值
