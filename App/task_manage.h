@@ -41,6 +41,8 @@ void task_control_temperature(uint16_t devNo, uint16_t paramData);
 
 void task_set_sv_temperature(uint16_t sv);
 
+void task_get_data_wind_speed(uint16_t *wind_speed);
+
 void task_get_data_temperature(uint16_t *pv, uint16_t *sv);
 
 void task_get_sensor_data(void);

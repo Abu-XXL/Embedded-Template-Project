@@ -15,8 +15,8 @@ typedef enum {
 } temperature_ch_b_cmd_t;
 
 typedef enum {
-    TEMPEATURE_CH_B_DEV_NO_1 = 0,        // 设备1 地址 
-    TEMPEATURE_CH_B_DEV_NO_2 = 1         // 设备2 地址 
+    TEMPEATURE_CH_B_DEV_NO_1 = 0,        // 设备 1 号
+    TEMPEATURE_CH_B_DEV_NO_2 = 1         // 设备 2 号
 } temperature_ch_b_dev_no_t;
 
 typedef enum {
@@ -99,7 +99,7 @@ typedef struct {                    // 回收报文格式: [地址码: 1][功能
 
 void temperature_ch_b_init(uint8_t device_index, stream_channel_t dev_channel, uint8_t dev_addr);
 
-void temperature_ch_b_get_state(temperature_ch_b_dev_no_t devNo, temperature_ch_b_reg_addr_t regAddr, void* out_buf, uint16_t len);
+void temperature_ch_b_get_data(temperature_ch_b_dev_no_t devNo, temperature_ch_b_reg_addr_t regAddr, void* out_buf, uint16_t len);
 
 void temperature_ch_b_operational_cmd(temperature_ch_b_dev_addr_t devAddr, temperature_ch_b_cmd_t cmd, temperature_ch_b_reg_addr_t regAddr, uint16_t regLen);
 

@@ -64,7 +64,7 @@ void temperature_ch_b_init(uint8_t device_index, stream_channel_t dev_channel, u
 }
 
 // 读取设备 已获取/缓存 的寄存器数据
-void temperature_ch_b_get_state(temperature_ch_b_dev_no_t devNo, temperature_ch_b_reg_addr_t regAddr, void* out_buf, uint16_t len)
+void temperature_ch_b_get_data(temperature_ch_b_dev_no_t devNo, temperature_ch_b_reg_addr_t regAddr, void* out_buf, uint16_t len)
 {
     switch (regAddr)
     {

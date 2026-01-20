@@ -7,7 +7,7 @@ static uint32_t ElectricalMeter_Task_Tick;
 static uint32_t PipeAirVelocity_Task_Tick;
 static uint32_t Temperature_Task_Tick;
 
-// 任务时间戳初始化
+// 定时任务时间戳初始化
 void task_tick_init(void)
 {
   ElectricalMeter_Task_Tick = HAL_GetTick();
@@ -21,8 +21,11 @@ void task_module_stream_init(void)
   // 初始化字节流
   stream_init(&huart3);
 
-  // 注册并初始化设备 1
-  temperature_ch_b_init(TEMPEATURE_CH_B_DEV_NO_1, STREAM_CHANNEL_USART3, TEMPEATURE_CH_B_DEV_ADDR_1);  // 温湿度传感器 - 串口一 - 485
+  // 注册并初始化 温度传感器 串口三 485
+  temperature_ch_b_init(TEMPEATURE_CH_B_DEV_NO_1, STREAM_CHANNEL_USART3, TEMPEATURE_CH_B_DEV_ADDR_1); 
+
+  // 注册并初始化 管道风速传感器 串口三 485
+  wind_speed_rs_fs_n01_9th_init(WIND_SPEED_RS_FS_N01_9TH_DEV_NO_1, STREAM_CHANNEL_USART3, WIND_SPEED_RS_FS_N01_9TH_DEV_ADDR_1);
 
   // TODO 其他传感器 ... ... 
 }
@@ -69,16 +72,28 @@ void task_update_data_electrical_meter_command(void)
 {
 }
 
-// TODO 更新管道风速传感器数据
+// 更新管道风速传感器数据
 void task_update_data_pipe_air_velocity(void)
 {
+  // 读取 [当前风速值]
+  wind_speed_rs_fs_n01_9th_operational_cmd(
+    WIND_SPEED_RS_FS_N01_9TH_DEV_ADDR_1, 
+    WIND_SPEED_RS_FS_N01_9TH_CMD_READ_REG, 
+    RS_FS_N01_9TH_ADDR_WIND_SPEED, 
+    WIND_SPEED_RS_FS_N01_9TH_READ_REG_LENGTH
+  );
 }
 
 // 更新温度传感器数据 - PV、SV
 void task_update_data_temperature(void)
 {
   // 读取 [温度测量值][LED状态][温度设定值]
-  temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_READ_REG, TEMPERATURE_CH_B_ADDR_PV,TEMPERATURE_CH_B_READ_REG_LENGTH);
+  temperature_ch_b_operational_cmd(
+    TEMPEATURE_CH_B_DEV_ADDR_1, 
+    TEMPEATURE_CH_B_CMD_READ_REG, 
+    TEMPERATURE_CH_B_ADDR_PV,
+    TEMPERATURE_CH_B_READ_REG_LENGTH
+  );
 }
 
 
@@ -104,11 +119,17 @@ void task_set_sv_temperature(uint16_t sv)
   temperature_ch_b_operational_cmd(TEMPEATURE_CH_B_DEV_ADDR_1, TEMPEATURE_CH_B_CMD_WRITE_REG, TEMPERATURE_CH_B_ADDR_SV, sv);
 }
 
+// 获取管道风俗数据
+void task_get_data_wind_speed(uint16_t *wind_speed)
+{
+  wind_speed_rs_fs_n01_9th_get_data(WIND_SPEED_RS_FS_N01_9TH_DEV_NO_1, RS_FS_N01_9TH_ADDR_WIND_SPEED, wind_speed,sizeof(*wind_speed));
+}
+
+// 获取温度传感器数据
 void task_get_data_temperature(uint16_t *pv, uint16_t *sv)
 {
-  // 读取数据上报
-  temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_PV, pv,sizeof(*pv));
-  temperature_ch_b_get_state(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_SV, sv,sizeof(*sv));
+  temperature_ch_b_get_data(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_PV, pv,sizeof(*pv));
+  temperature_ch_b_get_data(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_SV, sv,sizeof(*sv));
 }
 
 // 获取所有传感器数据
@@ -119,6 +140,7 @@ void task_get_sensor_data(void)
 
   // TODO 风速
   uint16_t wind_speed = 0;
+  task_get_data_wind_speed(&wind_speed);
 
   // TODO 采样总管电压
   uint16_t main_v = 0;
