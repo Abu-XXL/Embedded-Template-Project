@@ -26,7 +26,15 @@ static stream_frame_describe_t current_frame;                                 //
 
 
 // 通信总线初始化
-static void stream_usart_bus_init(stream_usart_bus_ctrl_t *bus, UART_HandleTypeDef *huart, bool is_rs485, stream_ring_queue_adapter_t *tx_buf, stream_ring_queue_adapter_t *frame_q,uint32_t tx2rx_delay_ms, uint32_t timeout_ms)
+static void stream_usart_bus_init (
+  stream_usart_bus_ctrl_t       *bus, 
+  UART_HandleTypeDef            *huart, 
+  bool                          is_rs485, 
+  stream_ring_queue_adapter_t   *tx_buf, 
+  stream_ring_queue_adapter_t   *frame_q,
+  uint32_t                      tx2rx_delay_ms, 
+  uint32_t                      timeout_ms 
+) 
 {
     bus->huart = huart;
     bus->is_rs485 = is_rs485;
@@ -53,7 +61,15 @@ void stream_init(UART_HandleTypeDef *huart)
     stream_ring_queue_init(&usart3_tx_buf_queue_handle);
 
     // 初始化通信总线
-    stream_usart_bus_init(&usart3_bus, huart, true, &usart3_tx_buf_queue_handle, &usart3_tx_frame_queue_handle, 3, 500);
+    stream_usart_bus_init (
+      &usart3_bus, 
+      huart, 
+      true, 
+      &usart3_tx_buf_queue_handle, 
+      &usart3_tx_frame_queue_handle, 
+      3, 
+      300 
+    );
 }
 
 // 注册通信终端设备
@@ -83,11 +99,24 @@ void stream_usart3_tx_submit(UART_HandleTypeDef *huart, const uint8_t *pData, ui
   }
 
   stream_ring_queue_push(usart3_bus.frame_q,&frame);
+
+  // TEST START *****
+  // printf("TO TX BUF: ");
+  // for(int j = 0; j < size ; j++) {
+  //   printf("%04X ", pData[j]);
+  // }
+  // printf("\n");
+  // TEST STOP  *****
+
 }
 
 // 发送缓冲区数据，按帧发送
 void stream_usart3_tx_process(UART_HandleTypeDef *huart)
 {
+  // TEST START *****
+  // static uint8_t test[255];
+  // TEST STOP  *****
+
   if (huart->Instance != USART3) {
     return ;
   }
@@ -95,16 +124,35 @@ void stream_usart3_tx_process(UART_HandleTypeDef *huart)
   if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_IDLE && !stream_ring_queue_is_empty(usart3_bus.frame_q)) { // 空闲 → 启动发送
     stream_ring_queue_pop(usart3_bus.frame_q, &usart3_bus.current_frame);
     usart3_bus.sent_count = 0;
+
+    // TEST START *****
+    // if (stream_ring_queue_peek_n(usart3_bus.tx_buf_q, test, usart3_bus.current_frame.frame_len)) {
+    //     // temp_buf[0] 对应 head
+    //     // temp_buf[9] 对应 head + 9
+    // }
+    // TEST STOP  *****
+
     if (usart3_bus.is_rs485) {
       RS485_DE_TX();
     }
     usart3_bus.bus_state = STREAM_RS485_BUS_STATE_TX;
+    // TEST START *****
+      // printf("TO TX BUS: ");
+      // for(int j = 0; j<usart3_bus.current_frame.frame_len;j++){
+      //   printf("%04X ",test[j]);
+      // }
+      // printf("\n");
+    // TEST STOP  *****
     __HAL_UART_ENABLE_IT(usart3_bus.huart, UART_IT_TXE);  // 启动 TXE 中断
   }
 
   if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_TX_DONE_WAIT) {
-    if (HAL_GetTick() - usart3_bus.tx_done_tick >= usart3_bus.tx2rx_delay_ms) {
-      
+    uint32_t tx2rx_ms = HAL_GetTick() - usart3_bus.tx_done_tick;
+    if (tx2rx_ms >= usart3_bus.tx2rx_delay_ms) {
+      // TEST START *****
+      // printf("WAIT TX TO RX T: %d\n",tx2rx_ms);
+      // TEST STOP  *****
+
       RS485_DE_RX();
 
       if (usart3_bus.is_rs485) {
@@ -117,8 +165,16 @@ void stream_usart3_tx_process(UART_HandleTypeDef *huart)
   }
 
   if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_WAIT_REPLY) {  // 等待应答 → 超时检测
-    if (HAL_GetTick() - usart3_bus.wait_resp_tick >= usart3_bus.resp_timeout_ms) {
+    uint32_t resp_ms = HAL_GetTick() - usart3_bus.wait_resp_tick;
+    if (resp_ms >= usart3_bus.resp_timeout_ms) {
       // 应答超时
+      // TEST START *****
+      // printf("OVER TIME CMD: ");
+      // for(int j = 0; j<usart3_bus.current_frame.frame_len;j++){
+      //   printf("%04X ",test[j]);
+      // }
+      // printf(" T: %d\n",resp_ms);
+      // TEST STOP  *****
       usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
     }
   }

@@ -241,7 +241,10 @@ void USART3_IRQHandler(void)
     }
 
     if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_RX) {
-        usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+      // TEST START *****
+      // printf("RX SUCESS");
+      // TEST STOP  *****
+      usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
     }
   }
 
@@ -251,7 +254,9 @@ void USART3_IRQHandler(void)
       stream_ring_queue_pop(usart3_bus.tx_buf_q, &byte);
       usart3_bus.huart->Instance->DR = byte;
       usart3_bus.sent_count++;
-    } else {
+    } 
+    
+    if (usart3_bus.sent_count == usart3_bus.current_frame.frame_len) {
       __HAL_UART_DISABLE_IT(usart3_bus.huart, UART_IT_TXE);
       __HAL_UART_ENABLE_IT(usart3_bus.huart, UART_IT_TC);
     }

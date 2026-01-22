@@ -6,10 +6,10 @@
 #include "module.h"
 
 
-#define ELECTRICALMETER_TASK_PERIOD_MS  500   // 电表任务指令周期
-#define PIPEAIRVELOCITY_TASK_PERIOD_MS  500   // 管道风速任务指令周期
-#define TEMPERATURE_TASK_PERIOD_MS      500   // 温度传感器任务指令周期
-#define HUMIDITY_TASK_PERIOD_MS         500   // 湿度传感器任务指令周期
+#define ELECTRICALMETER_TASK_PERIOD_MS  2000   // 电表任务指令周期
+#define PIPEAIRVELOCITY_TASK_PERIOD_MS  2000   // 管道风速任务指令周期
+#define TEMPERATURE_TASK_PERIOD_MS      2000   // 温度传感器任务指令周期
+#define HUMIDITY_TASK_PERIOD_MS         1000   // 湿度传感器任务指令周期
 
 
 void task_tick_init(void);

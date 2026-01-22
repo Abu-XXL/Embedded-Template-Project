@@ -48,8 +48,8 @@ typedef struct {                            // 通用环形队列
   void    *buf;                             // 数据缓冲区起始地址
   size_t   elem_size;                       // 每个元素大小（字节）
   size_t   capacity;                        // 队列最大可容纳元素数量
-  size_t  *head;                            // 指向外部队列 head 索引
-  size_t  *tail;                            // 指向外部队列 tail 索引
+  volatile size_t  *head;                            // 指向外部队列 head 索引
+  volatile size_t  *tail;                            // 指向外部队列 tail 索引
 } stream_ring_queue_adapter_t;
 
 typedef struct {                            // 字节流缓冲区队列
@@ -140,6 +140,54 @@ static inline uint16_t stream_ring_queue_space(const stream_ring_queue_adapter_t
   }
   return (uint16_t)space;
 }
+
+
+static inline size_t stream_ring_queue_count(const stream_ring_queue_adapter_t *q) {
+    size_t head = *(q->head);
+    size_t tail = *(q->tail);
+
+    if (tail >= head)
+        return tail - head;
+    else
+        return q->capacity - head + tail;
+}
+
+
+static inline bool stream_ring_queue_peek_n(const stream_ring_queue_adapter_t *q, void *out, size_t len){
+    size_t count = stream_ring_queue_count(q);
+    if (count < len) {
+        return false;   // 数据不够
+    }
+
+    size_t head = *(q->head);
+    size_t cap  = q->capacity;
+    size_t es   = q->elem_size;
+
+    char *dst = (char *)out;
+    char *buf = (char *)q->buf;
+
+    /* head 到 buffer 末尾最多能读多少个元素 */
+    size_t first_part = cap - head;
+
+    if (len <= first_part) {
+        /* 不发生环绕 */
+        memcpy(dst,
+               buf + head * es,
+               len * es);
+    } else {
+        /* 发生环绕：分两段拷贝 */
+        memcpy(dst,
+               buf + head * es,
+               first_part * es);
+
+        memcpy(dst + first_part * es,
+               buf,
+               (len - first_part) * es);
+    }
+
+    return true;
+}
+
 
 
 #endif
