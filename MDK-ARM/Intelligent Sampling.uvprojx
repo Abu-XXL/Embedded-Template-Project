@@ -55,7 +55,7 @@
           <CreateHexFile>1</CreateHexFile>
           <DebugInformation>1</DebugInformation>
           <BrowseInformation>1</BrowseInformation>
-          <ListingPath></ListingPath>
+          <ListingPath>.\Intelligent Sampling\</ListingPath>
           <HexFormatSelection>1</HexFormatSelection>
           <Merge32K>0</Merge32K>
           <CreateBatchFile>0</CreateBatchFile>
@@ -337,10 +337,10 @@
             <v6WtE>0</v6WtE>
             <v6Rtti>0</v6Rtti>
             <VariousControls>
-              <MiscControls></MiscControls>
+              <MiscControls>--asm</MiscControls>
               <Define>USE_HAL_DRIVER,STM32F103xB</Define>
               <Undefine></Undefine>
-              <IncludePath>../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include;..\App;..\Module;..\Stream;..\Bsp\GPIO;..\Bsp\USART;..\Module\Electrical_Meter;..\Module\Pipe_Air_Velocity;..\Module\Temperature</IncludePath>
+              <IncludePath>../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include;..\App;..\Module;..\Stream;..\Bsp\GPIO;..\Bsp\USART;..\Module\Electrical_Meter;..\Module\Pipe_Air_Velocity;..\Module\Temperature;..\Module\Humidity</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -428,6 +428,11 @@
               <FileName>module_temperature.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Module\Temperature\module_temperature.c</FilePath>
+            </File>
+            <File>
+              <FileName>module_humidity.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Module\Humidity\module_humidity.c</FilePath>
             </File>
           </Files>
         </Group>

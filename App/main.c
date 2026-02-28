@@ -1,6 +1,9 @@
 #include "main.h"
 
-
+#define FRAME_ASCII_LEN   18    // ASCII 帧数据长度
+#define FRAME_HEX_LEN     8     // HEX 数据帧长度
+#define RX_BUF_SIZE       32    // 缓冲区长度
+uint8_t rx_buf[RX_BUF_SIZE];
 void SystemClock_Config(void);
 
 int main(void)
@@ -14,39 +17,161 @@ int main(void)
 
   task_tick_init();           // 任务时间戳初始化
   task_module_stream_init();  // 模块通信初始化 
+
+  HAL_UARTEx_ReceiveToIdle_IT(&huart1, rx_buf, RX_BUF_SIZE);
   
   while (1)
   {
-    // 定时发送任务
+    // 定时任务 - 更新传感器数据
     if(HAL_GetTick() - task_get_electrical_Meter_tick() >= ELECTRICALMETER_TASK_PERIOD_MS)
     {
       task_set_electrical_Meter_tick(HAL_GetTick());
-      electrical_meter_command_task();
+      task_update_data_electrical_meter_command();
     }
 
     if(HAL_GetTick() - task_get_pipe_air_velocity_tick() >= PIPEAIRVELOCITY_TASK_PERIOD_MS)
     {
       task_set_pipe_air_velocity_tick(HAL_GetTick());
-      pipe_air_velocity_command_task();
+      task_update_data_pipe_air_velocity();
     }
 
     if(HAL_GetTick() - task_get_temperature_tick() >= TEMPERATURE_TASK_PERIOD_MS)
     {
       task_set_temperature_tick(HAL_GetTick());
-      temperature_command_task();
+      task_update_data_temperature();
     }
 
-    if(HAL_GetTick() - task_get_data_tick() >= DATA_TASK_PERIOD_MS)
+    if(HAL_GetTick() - task_get_humidity_tick() >= HUMIDITY_TASK_PERIOD_MS)
     {
-      uint16_t pv,sv;
-      task_set_data_tick(HAL_GetTick());
-      data_updata_task(&pv,&sv);
-      printf("pv: %d\tsv: %d\t\n",pv,sv);
+      task_set_humidity_tick(HAL_GetTick());
+      task_update_data_humidity();
     }
 
     // 数据接收协议解析
-    stream_service_task();
+    task_stream_service();
   }
+}
+
+// ASCII 转 HEX 单字节
+static uint8_t ascii_to_hex(uint8_t c)
+{
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  return 0xFF;
+}
+
+// ASCII 转 HEX 一帧
+static bool ascii_frame_to_hex(uint8_t *ascii_frame, uint16_t ascii_frame_len, uint8_t *hex_frame, uint16_t hex_frame_len)
+{
+  // ASCII 数据帧长度校验
+  if (ascii_frame_len != FRAME_ASCII_LEN) return false;
+  
+  // ASCII 数据帧起始位校验
+  if (ascii_frame[0] != '$' || ascii_frame[ascii_frame_len - 1] != '&') return false;
+  
+  // HEX 数据帧长度校验
+  if (hex_frame_len < 8) return false;
+
+  uint8_t idx = 0;
+
+  for (uint8_t i = 1; i < ascii_frame_len - 1; i += 2)
+  {
+    int8_t high = ascii_to_hex(ascii_frame[i]);
+    int8_t low = ascii_to_hex(ascii_frame[i + 1]);
+
+    if (high < 0 || low < 0) return false;
+
+    hex_frame[idx++] = (high << 4) | low;
+  }
+
+  return (idx == 8);
+}
+
+// MODBUS CRC16 计算
+static uint16_t frame_crc16_modbus(const uint8_t *data, uint16_t len)
+{
+  uint16_t crc = 0xFFFF;
+
+  for (uint16_t i = 0; i < len; i++)
+  {
+    crc ^= data[i];
+
+    for (uint8_t j = 0; j < 8; j++)
+    {
+      if (crc & 0x0001)
+      {
+        crc = (crc >> 1) ^ 0xA001;
+      }
+      else
+      {
+        crc >>= 1;
+      }
+    }
+  }
+
+  return crc;
+}
+
+// CRC 校验函数
+static bool check_frame_crc(uint8_t *bin, uint8_t len)
+{
+  // bin[0..5] 是数据，bin[6..7] 是 CRC
+  uint16_t crc = frame_crc16_modbus(bin, len - 2);
+  return (bin[len - 2] == (crc & 0xFF)) && (bin[len - 1] == (crc >> 8));
+}
+
+// 串口接收回调函数
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+  if (huart != &huart1) return;
+
+  uint8_t hexFrame[8];
+
+  do {
+    if (!ascii_frame_to_hex(rx_buf, Size, hexFrame, sizeof(hexFrame))) break;
+
+    // 包头校验
+    if (hexFrame[0] != 0x60) break;
+
+    // 功能码校验
+    if (hexFrame[1] != 0x03) break;
+
+    // 数据帧校验
+    if (!check_frame_crc(hexFrame, sizeof(hexFrame))) break;
+
+    uint16_t regAddr  = (hexFrame[2] << 8) | hexFrame[3];
+    uint16_t paramData = (hexFrame[4] << 8) | hexFrame[5];
+
+    // 指令分发
+    switch (regAddr)
+    {
+    case 0x00B1:  // 电表 1 控制
+      task_control_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_1, paramData);
+      printf("%.*s", Size, rx_buf);
+      break;
+
+    case 0x00B2:  // 电表 2 控制
+      task_control_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_2, paramData);
+      printf("%.*s", Size, rx_buf);
+      break;
+
+    case 0x00B3:  // 设定温度控制器
+      task_set_sv_temperature(paramData);
+      printf("%.*s", Size, rx_buf);
+      break;
+    
+    case 0x00B4:  // 获取传感器数据
+      task_get_sensor_data();
+      break;
+
+    default:      // 指令异常
+      printf("The command frame format is incorrect\n");
+      break;
+    }
+  } while (0);
+
+  HAL_UARTEx_ReceiveToIdle_IT(&huart1, rx_buf, RX_BUF_SIZE);
 }
 
 /**
