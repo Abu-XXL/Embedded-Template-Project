@@ -116,6 +116,11 @@ static void wind_speed_rs_fs_n01_9th_recv_frame(uint8_t byte, void *context)
     case WIND_SPEED_RS_FS_N01_9TH_RX_STATE_WAIT_ADDRESS: {      // 地址码
         ctx->buffer[ctx->length++] = byte;
         ctx->state = WIND_SPEED_RS_FS_N01_9TH_RX_STATE_WAIT_FUNCTION;
+        
+        // MODBUS FRAME TEST START *****
+        // printf("RX START %d\n", frame_number_counter);
+        // MODBUS FRAME TEST STOP  *****
+
         break;
     }
     case WIND_SPEED_RS_FS_N01_9TH_RX_STATE_WAIT_FUNCTION: {     // 功能码
@@ -180,6 +185,10 @@ static void wind_speed_rs_fs_n01_9th_recv_frame(uint8_t byte, void *context)
 
         if (modbus_crc16_check(ctx->buffer, ctx->length - 2, recv_crc))
         {
+            // MODBUS FRAME TEST START *****
+            // printf("RX OVER %d\n", frame_number_counter);
+            // MODBUS FRAME TEST STOP  *****
+            
             if (ctx->last_function_code == WIND_SPEED_RS_FS_N01_9TH_CMD_READ_REG)
             {
                 ctx->data.wind_speed = (ctx->buffer[3] << 8) | ctx->buffer[4];

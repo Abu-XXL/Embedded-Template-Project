@@ -148,6 +148,11 @@ static void electrical_meter_dds_recv_frame(uint8_t byte, void *context)
     case ELECTRICAL_METER_DDS_RX_STATE_WAIT_ADDRESS: {      // 地址码
         ctx->buffer[ctx->length++] = byte;
         ctx->state = ELECTRICAL_METER_DDS_RX_STATE_WAIT_FUNCTION;
+        
+        // MODBUS FRAME TEST START *****
+        // printf("RX START %d\n", frame_number_counter);
+        // MODBUS FRAME TEST STOP  *****
+        
         break;
     }
     case ELECTRICAL_METER_DDS_RX_STATE_WAIT_FUNCTION: {     // 功能码
@@ -212,6 +217,10 @@ static void electrical_meter_dds_recv_frame(uint8_t byte, void *context)
 
         if (modbus_crc16_check(ctx->buffer, ctx->length - 2, recv_crc))
         {
+            // MODBUS FRAME TEST START *****
+            // printf("RX OVER %d\n", frame_number_counter);
+            // MODBUS FRAME TEST STOP  *****
+            
             if (ctx->last_function_code == ELECTRICAL_METER_DDS_CMD_READ_REG)
             {
                 ctx->data.v = (ctx->buffer[3] << 8) | ctx->buffer[4];
