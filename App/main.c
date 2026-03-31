@@ -47,6 +47,12 @@ int main(void)
       task_update_data_humidity();
     }
 
+    if(HAL_GetTick() - task_get_device_software_reset_tick() >= DEVICE_SOFTWARE_RESET_TASK_PERIOD_MS)
+    {
+      task_set_device_software_reset_tick(HAL_GetTick());
+      HAL_NVIC_SystemReset();
+    }
+
     // 数据接收协议解析
     task_stream_service();
   }

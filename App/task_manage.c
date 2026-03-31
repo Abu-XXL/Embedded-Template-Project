@@ -7,6 +7,8 @@ static uint32_t ElectricalMeter_Task_Tick;
 static uint32_t PipeAirVelocity_Task_Tick;
 static uint32_t Temperature_Task_Tick;
 static uint32_t Humidity_Task_Tick;
+static uint32_t Device_Software_Reset_Task_Tick;
+
 
 // 定时任务时间戳初始化
 void task_tick_init(void)
@@ -15,6 +17,7 @@ void task_tick_init(void)
   PipeAirVelocity_Task_Tick = HAL_GetTick();
   Temperature_Task_Tick = HAL_GetTick();
   Humidity_Task_Tick = HAL_GetTick();
+  Device_Software_Reset_Task_Tick = HAL_GetTick();
 }
 
 // 模块通信初始化
@@ -59,6 +62,11 @@ uint32_t task_get_humidity_tick(void)
   return Humidity_Task_Tick;
 }
 
+uint32_t task_get_device_software_reset_tick(void)
+{
+  return Device_Software_Reset_Task_Tick;
+}
+
 void task_set_electrical_Meter_tick(uint32_t tick)
 {
   ElectricalMeter_Task_Tick = tick;
@@ -77,6 +85,11 @@ void task_set_temperature_tick(uint32_t tick)
 void task_set_humidity_tick(uint32_t tick)
 {
   Humidity_Task_Tick = tick;
+}
+
+void task_set_device_software_reset_tick(uint32_t tick)
+{
+  Device_Software_Reset_Task_Tick = tick;
 }
 
 // 调度通信通道的服务
