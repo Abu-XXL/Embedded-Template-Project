@@ -53,6 +53,9 @@ int main(void)
       HAL_NVIC_SystemReset();
     }
 
+    // 上位机sv设定值任务
+    task_update_data_upper_computer_sv(0xffff, false);
+
     // 数据接收协议解析
     task_stream_service();
   }
@@ -163,7 +166,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
       break;
 
     case 0x00B6:  // 设定温度控制器
-      task_set_sv_temperature(paramData);
+      task_update_data_upper_computer_sv(paramData, true);
       printf("%.*s", Size, rx_buf);
       break;
     
