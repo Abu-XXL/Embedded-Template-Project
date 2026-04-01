@@ -1,6 +1,9 @@
 #include "stream.h"
 #include "stream_router.h"
 
+// MODBUS FRAME TEST START *****
+// volatile uint32_t frame_number_counter = 0;
+// MODBUS FRAME TEST STOP  *****
 
 // 接收帧状态机 
 typedef enum {
@@ -33,7 +36,8 @@ static void stream_usart_bus_init (
   stream_ring_queue_adapter_t   *tx_buf, 
   stream_ring_queue_adapter_t   *frame_q,
   uint32_t                      tx2rx_delay_ms, 
-  uint32_t                      timeout_ms 
+  uint32_t                      timeout_ms,
+  uint32_t                      frame_tx_interval_ms
 ) 
 {
     bus->huart = huart;
@@ -43,6 +47,7 @@ static void stream_usart_bus_init (
     bus->bus_state = STREAM_RS485_BUS_STATE_IDLE;
     bus->tx2rx_delay_ms = tx2rx_delay_ms;
     bus->resp_timeout_ms = timeout_ms;
+    bus->frame_tx_interval_ms = frame_tx_interval_ms;
 }
 
 // stream 层初始化
@@ -67,8 +72,9 @@ void stream_init(UART_HandleTypeDef *huart)
       true, 
       &usart3_tx_buf_queue_handle, 
       &usart3_tx_frame_queue_handle, 
-      3, 
-      300 
+      3,            // TX 完成到切 RX 的延时，单位毫秒
+      300,              // 应答超时时间，单位毫秒
+      10      // 帧发送间隔时间，单位毫秒
     );
 }
 
@@ -122,6 +128,13 @@ void stream_usart3_tx_process(UART_HandleTypeDef *huart)
   }
 
   if (usart3_bus.bus_state == STREAM_RS485_BUS_STATE_IDLE && !stream_ring_queue_is_empty(usart3_bus.frame_q)) { // 空闲 → 启动发送
+
+    // 发送间隔检测，确保帧间至少有一定时间间隔，避免总线过载
+    uint32_t interval_ms = HAL_GetTick() - usart3_bus.last_frame_tx_done_tick;
+    if (interval_ms < usart3_bus.frame_tx_interval_ms) {
+      return ;
+    }
+
     stream_ring_queue_pop(usart3_bus.frame_q, &usart3_bus.current_frame);
     usart3_bus.sent_count = 0;
 
@@ -153,6 +166,11 @@ void stream_usart3_tx_process(UART_HandleTypeDef *huart)
       // printf("WAIT TX TO RX T: %d\n",tx2rx_ms);
       // TEST STOP  *****
 
+      // MODBUS FRAME TEST START *****
+      // frame_number_counter++;
+      // printf("TX %d\n", frame_number_counter);
+      // MODBUS FRAME TEST STOP  *****
+      
       RS485_DE_RX();
 
       if (usart3_bus.is_rs485) {
@@ -176,6 +194,7 @@ void stream_usart3_tx_process(UART_HandleTypeDef *huart)
       // printf(" T: %d\n",resp_ms);
       // TEST STOP  *****
       usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+      usart3_bus.last_frame_tx_done_tick = HAL_GetTick();
     }
   }
 }
