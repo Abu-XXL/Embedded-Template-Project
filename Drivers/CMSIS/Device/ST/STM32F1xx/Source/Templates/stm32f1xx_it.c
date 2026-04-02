@@ -245,6 +245,7 @@ void USART3_IRQHandler(void)
       // printf("RX SUCESS");
       // TEST STOP  *****
       usart3_bus.bus_state = STREAM_RS485_BUS_STATE_IDLE;
+      usart3_bus.last_frame_tx_done_tick = HAL_GetTick();
     }
   }
 

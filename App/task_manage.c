@@ -7,6 +7,9 @@ static uint32_t ElectricalMeter_Task_Tick;
 static uint32_t PipeAirVelocity_Task_Tick;
 static uint32_t Temperature_Task_Tick;
 static uint32_t Humidity_Task_Tick;
+static uint32_t Device_Software_Reset_Task_Tick;
+static uint32_t Upper_Computer_Sv_Task_Tick;
+
 
 // 定时任务时间戳初始化
 void task_tick_init(void)
@@ -15,6 +18,8 @@ void task_tick_init(void)
   PipeAirVelocity_Task_Tick = HAL_GetTick();
   Temperature_Task_Tick = HAL_GetTick();
   Humidity_Task_Tick = HAL_GetTick();
+  Device_Software_Reset_Task_Tick = HAL_GetTick();
+  Upper_Computer_Sv_Task_Tick = HAL_GetTick();
 }
 
 // 模块通信初始化
@@ -59,6 +64,16 @@ uint32_t task_get_humidity_tick(void)
   return Humidity_Task_Tick;
 }
 
+uint32_t task_get_device_software_reset_tick(void)
+{
+  return Device_Software_Reset_Task_Tick;
+}
+
+uint32_t task_get_upper_computer_sv_tick(void)
+{
+  return Upper_Computer_Sv_Task_Tick;
+}
+
 void task_set_electrical_Meter_tick(uint32_t tick)
 {
   ElectricalMeter_Task_Tick = tick;
@@ -77,6 +92,16 @@ void task_set_temperature_tick(uint32_t tick)
 void task_set_humidity_tick(uint32_t tick)
 {
   Humidity_Task_Tick = tick;
+}
+
+void task_set_device_software_reset_tick(uint32_t tick)
+{
+  Device_Software_Reset_Task_Tick = tick;
+}
+
+void task_set_upper_computer_sv_tick(uint32_t tick)
+{
+  Upper_Computer_Sv_Task_Tick = tick;
 }
 
 // 调度通信通道的服务
@@ -138,6 +163,57 @@ void task_update_data_humidity(void)
     RS_WS_N01_9TH_ADDR_HUMIDITY,
     HUMIDITY_RS_WS_N01_9TH_READ_REG_LENGTH
   );
+}
+
+void task_update_data_upper_computer_sv(uint16_t sv, bool update)
+{
+  // 上位机sv设定值状态机
+  static upper_computer_sv_state_t g_sv_state = UPPER_COMPUTER_SV_IDLE;
+  static uint8_t retry_count = 0;
+  static uint16_t re_sv_val = 0xffff;
+
+  if(update == true)
+  {// 收到新的设定值，直接更新并重置状态机
+    re_sv_val = sv;
+    retry_count = 0;
+    task_set_upper_computer_sv_tick(HAL_GetTick());       // 更新时间戳
+    g_sv_state = UPPER_COMPUTER_SV_RETRYING;
+    return;
+  }
+  switch (g_sv_state)
+  {
+    case UPPER_COMPUTER_SV_IDLE:
+      // 空闲状态，无需操作
+      break;
+
+    case UPPER_COMPUTER_SV_RETRYING:
+      if(HAL_GetTick() - task_get_upper_computer_sv_tick() >= UPPER_COMPUTER_SV_TASK_PERIOD_MS)
+      {
+        task_set_upper_computer_sv_tick(HAL_GetTick());
+	      task_set_sv_temperature(re_sv_val);
+	      retry_count++;
+      }
+
+      if(task_get_revised_sv_data() == re_sv_val)   // 重设成功，直接重置状态
+      {
+        retry_count = 0;
+        re_sv_val = 0xffff;
+        g_sv_state = UPPER_COMPUTER_SV_IDLE;
+      }
+      
+      if (retry_count >= MAX_RETRY)                 // 超出最大次数，直接重置状态
+      {
+        retry_count = 0;
+        re_sv_val = 0xffff;
+        g_sv_state = UPPER_COMPUTER_SV_IDLE;
+      }
+    break;
+    default:    // 其他情况，直接重置
+      retry_count = 0;
+      re_sv_val = 0xffff;
+      g_sv_state = UPPER_COMPUTER_SV_IDLE;
+    break;
+  }
 }
 
 // 控制电表开关
@@ -218,6 +294,15 @@ void task_get_data_temperature(uint16_t *pv, uint16_t *sv)
 {
   temperature_ch_b_get_data(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_PV, pv,sizeof(*pv));
   temperature_ch_b_get_data(TEMPEATURE_CH_B_DEV_NO_1, TEMPERATURE_CH_B_ADDR_SV, sv,sizeof(*sv));
+}
+
+// 仅获取sv的返回值
+uint16_t task_get_revised_sv_data(void)
+{
+  uint16_t dummy_pv = 0;
+  uint16_t sv = 0;
+  task_get_data_temperature(&dummy_pv,&sv);
+  return sv;
 }
 
 // 获取所有传感器数据

@@ -47,6 +47,15 @@ int main(void)
       task_update_data_humidity();
     }
 
+    if(HAL_GetTick() - task_get_device_software_reset_tick() >= DEVICE_SOFTWARE_RESET_TASK_PERIOD_MS)
+    {
+      task_set_device_software_reset_tick(HAL_GetTick());
+      HAL_NVIC_SystemReset();
+    }
+
+    // 上位机sv设定值任务
+    task_update_data_upper_computer_sv(0xffff, false);
+
     // 数据接收协议解析
     task_stream_service();
   }
@@ -146,22 +155,22 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
     // 指令分发
     switch (regAddr)
     {
-    case 0x00B1:  // 电表 1 控制
+    case 0x00B4:  // 电表 1 控制
       task_control_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_1, paramData);
       printf("%.*s", Size, rx_buf);
       break;
 
-    case 0x00B2:  // 电表 2 控制
+    case 0x00B5:  // 电表 2 控制
       task_control_electrical_meter(ELECTRICAL_METER_DDS_DEV_NO_2, paramData);
       printf("%.*s", Size, rx_buf);
       break;
 
-    case 0x00B3:  // 设定温度控制器
-      task_set_sv_temperature(paramData);
+    case 0x00B6:  // 设定温度控制器
+      task_update_data_upper_computer_sv(paramData, true);
       printf("%.*s", Size, rx_buf);
       break;
     
-    case 0x00B4:  // 获取传感器数据
+    case 0x00B7:  // 获取传感器数据
       task_get_sensor_data();
       break;
 
